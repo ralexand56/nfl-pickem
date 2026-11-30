@@ -121,3 +121,13 @@ export async function setAutoRenewAction(slug: string, on: boolean): Promise<voi
   await db.update(groups).set({ autoRenew: on }).where(eq(groups.id, group.id));
   revalidatePath(`/g/${slug}/admin`);
 }
+
+// Each admin's own switch for the "who hasn't finished" email.
+export async function setUnfinishedDigestAction(slug: string, on: boolean): Promise<void> {
+  const { group, viewer } = await requireGroupAdmin(slug);
+  await db
+    .update(groupMembers)
+    .set({ unfinishedDigestOff: !on })
+    .where(and(eq(groupMembers.groupId, group.id), eq(groupMembers.userId, viewer.id)));
+  revalidatePath(`/g/${slug}/admin`);
+}

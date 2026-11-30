@@ -1,6 +1,6 @@
 import Link from "next/link";
 import { notFound } from "next/navigation";
-import { asc, desc, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { groupMembers, groupSeasons, users } from "@/db/schema";
 import { requireGroupAdmin } from "@/lib/group";
@@ -21,7 +21,7 @@ export default async function GroupAdminPage({
   const { welcome } = await searchParams;
   const ctx = await requireGroupAdmin(slug).catch(() => notFound());
 
-  const [members, seasons, current] = await Promise.all([
+  const [members, seasons, current, [viewerMembership]] = await Promise.all([
     db
       .select({
         id: users.id,
@@ -40,6 +40,12 @@ export default async function GroupAdminPage({
       .where(eq(groupSeasons.groupId, ctx.group.id))
       .orderBy(desc(groupSeasons.season)),
     getCurrentNfl(),
+    db
+      .select({ unfinishedDigestOff: groupMembers.unfinishedDigestOff })
+      .from(groupMembers)
+      .where(
+        and(eq(groupMembers.groupId, ctx.group.id), eq(groupMembers.userId, ctx.viewer.id))
+      ),
   ]);
 
   const currentSeason = current.season ?? new Date().getFullYear();
@@ -70,6 +76,7 @@ export default async function GroupAdminPage({
         autoRenew={ctx.group.autoRenew}
         hasSubscription={!!ctx.group.stripeSubscriptionId}
         renewsAt={ctx.group.renewsAt?.toISOString() ?? null}
+        unfinishedDigestOn={!viewerMembership?.unfinishedDigestOff}
       />
 
       {ctx.settings.squaresEnabled && (
