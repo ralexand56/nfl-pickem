@@ -71,6 +71,9 @@ export const groupMembers = pgTable(
     role: text("role").$type<GroupRole>().notNull().default("member"),
     // Set from the "stop automatic reminders" link in a reminder email.
     autoRemindersOff: boolean("auto_reminders_off").notNull().default(false),
+    // Admins only: set to stop the "who hasn't finished" email they get
+    // before picks first lock each week.
+    unfinishedDigestOff: boolean("unfinished_digest_off").notNull().default(false),
     joinedAt: timestamp("joined_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -140,6 +143,22 @@ export const picks = pgTable(
 // One row per member per lock they got an automatic reminder for.
 export const autoPickReminders = pgTable(
   "auto_pick_reminders",
+  {
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    lockAt: timestamp("lock_at", { withTimezone: true }).notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId, t.lockAt] })]
+);
+
+// One row per admin per lock they got the "who hasn't finished" email for.
+export const adminDigestSends = pgTable(
+  "admin_digest_sends",
   {
     groupId: uuid("group_id")
       .notNull()

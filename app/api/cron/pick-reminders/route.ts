@@ -2,6 +2,7 @@ import { NextResponse } from "next/server";
 import { and, eq, gte, inArray, lte, or } from "drizzle-orm";
 import { db } from "@/db";
 import {
+  adminDigestSends,
   autoPickReminders,
   games,
   groupMembers,
@@ -22,13 +23,14 @@ import {
 import { getPickStatus, pickStatusSummary } from "@/lib/pick-status";
 import { kickoffLabel } from "@/lib/pick-sheets";
 import { getWeekLabel } from "@/lib/weeks";
-import { sendPickReminder } from "@/lib/email";
+import { sendPickReminder, sendUnfinishedDigest } from "@/lib/email";
 import { reminderOneClickUrl, reminderStopUrl } from "@/lib/reminder-links";
 
 // Called about every 15 minutes on game days by a GitHub Actions schedule
 // (.github/workflows/pick-reminders.yml), which sends
 // "Authorization: Bearer $PICK_REMINDER_SECRET". Emails members who started
-// a week's picks but still have something that locks within about an hour.
+// a week's picks but still have something that locks within about an hour,
+// and, before a week's first lock, tells each admin who hasn't finished.
 export async function GET(req: Request) {
   const secret = process.env.PICK_REMINDER_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -52,22 +54,30 @@ export async function GET(req: Request) {
 
   let sent = 0;
   let failed = 0;
+  let digests = 0;
   for (const group of allGroups) {
     const settings = parseGroupSettings(group.settings);
-    if (!settings.autoRemindersEnabled) continue;
 
     for (const { season, week } of soon) {
       const gs = weekGames.filter((g) => g.season === season && g.week === week);
-      const dueLocks = reminderLocks(gs, settings).filter((l) => isReminderDue(l, now));
+      const locks = reminderLocks(gs, settings);
+      const dueLocks = locks.filter((l) => isReminderDue(l, now));
       if (dueLocks.length === 0) continue;
       if (!(await isSeasonActive(group.id, season))) continue;
 
-      const [members, weekPicks, tiebreakers, recentManual] = await Promise.all([
+      const [allMembers, weekPicks, tiebreakers, recentManual] = await Promise.all([
         db
-          .select({ id: users.id, email: users.email })
+          .select({
+            id: users.id,
+            name: users.name,
+            email: users.email,
+            role: groupMembers.role,
+            autoRemindersOff: groupMembers.autoRemindersOff,
+            unfinishedDigestOff: groupMembers.unfinishedDigestOff,
+          })
           .from(groupMembers)
           .innerJoin(users, eq(users.id, groupMembers.userId))
-          .where(and(eq(groupMembers.groupId, group.id), eq(groupMembers.autoRemindersOff, false))),
+          .where(eq(groupMembers.groupId, group.id)),
         db
           .select({ userId: picks.userId, gameId: picks.gameId })
           .from(picks)
@@ -95,6 +105,27 @@ export async function GET(req: Request) {
           ),
       ]);
       const skipRecent = new Set(recentManual.map((r) => r.userId));
+      const members = settings.autoRemindersEnabled
+        ? allMembers.filter((m) => !m.autoRemindersOff)
+        : [];
+
+      // Admins hear who hasn't finished once a week, before the first lock.
+      if (locks[0] !== undefined && dueLocks.includes(locks[0])) {
+        const result = await sendDigests({
+          group,
+          season,
+          week,
+          lockAt: locks[0],
+          gs,
+          settings,
+          allMembers,
+          weekPicks,
+          tiebreakers,
+          now,
+        });
+        digests += result.sent;
+        failed += result.failed;
+      }
 
       for (const lockAt of dueLocks) {
         for (const m of members) {
@@ -158,5 +189,92 @@ export async function GET(req: Request) {
       }
     }
   }
-  return NextResponse.json({ sent, failed, weeks: soon.length });
+  return NextResponse.json({ sent, digests, failed, weeks: soon.length });
+}
+
+async function sendDigests({
+  group,
+  season,
+  week,
+  lockAt,
+  gs,
+  settings,
+  allMembers,
+  weekPicks,
+  tiebreakers,
+  now,
+}: {
+  group: { id: string; slug: string; name: string };
+  season: number;
+  week: number;
+  lockAt: number;
+  gs: (typeof games.$inferSelect)[];
+  settings: ReturnType<typeof parseGroupSettings>;
+  allMembers: {
+    id: string;
+    name: string | null;
+    email: string | null;
+    role: string;
+    unfinishedDigestOff: boolean;
+  }[];
+  weekPicks: { userId: string; gameId: string }[];
+  tiebreakers: { userId: string }[];
+  now: number;
+}) {
+  // Started (a pick or a guess) but not finished, and still able to finish.
+  const unfinished = allMembers
+    .map((m) => {
+      const pickedGameIds = new Set(
+        weekPicks.filter((p) => p.userId === m.id).map((p) => p.gameId)
+      );
+      const hasTiebreaker = tiebreakers.some((t) => t.userId === m.id);
+      const status = getPickStatus({ games: gs, pickedGameIds, hasTiebreaker, settings, nowMs: now });
+      const started = pickedGameIds.size > 0 || hasTiebreaker;
+      return { m, status, started };
+    })
+    .filter(({ status, started }) => started && !status.complete && status.canStillFinish)
+    .map(({ m, status }) => ({ name: m.name || "Member", summary: pickStatusSummary(status) }))
+    .sort((a, b) => a.name.localeCompare(b.name));
+  if (unfinished.length === 0) return { sent: 0, failed: 0 };
+
+  const admins = allMembers.filter((m) => m.role === "admin" && m.email && !m.unfinishedDigestOff);
+  let sent = 0;
+  let failed = 0;
+  for (const admin of admins) {
+    const claimed = await db
+      .insert(adminDigestSends)
+      .values({ groupId: group.id, userId: admin.id, lockAt: new Date(lockAt) })
+      .onConflictDoNothing()
+      .returning({ userId: adminDigestSends.userId });
+    if (claimed.length === 0) continue;
+
+    const deadline = kickoffLabel(new Date(lockAt));
+    try {
+      await sendUnfinishedDigest({
+        to: admin.email!,
+        groupName: group.name,
+        weekLabel: getWeekLabel(week),
+        deadline: `${deadline.day}, ${deadline.time}`,
+        members: unfinished,
+        remindersOn: settings.autoRemindersEnabled,
+        path: `/g/${group.slug}/week/${season}/${week}`,
+        settingsPath: `/g/${group.slug}/admin`,
+      });
+      sent++;
+    } catch (error) {
+      failed++;
+      console.error("Unfinished-picks email to admin failed:", admin.id, error);
+      // Release the claim so the next run can retry.
+      await db
+        .delete(adminDigestSends)
+        .where(
+          and(
+            eq(adminDigestSends.groupId, group.id),
+            eq(adminDigestSends.userId, admin.id),
+            eq(adminDigestSends.lockAt, new Date(lockAt))
+          )
+        );
+    }
+  }
+  return { sent, failed };
 }

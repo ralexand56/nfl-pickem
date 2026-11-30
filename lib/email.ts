@@ -124,3 +124,41 @@ ${footer}
       : undefined
   );
 }
+
+// To a group's admins, about an hour before a week's picks first lock: who
+// started their picks but hasn't finished.
+export async function sendUnfinishedDigest(opts: {
+  to: string;
+  groupName: string;
+  weekLabel: string;
+  deadline: string;
+  members: { name: string; summary: string }[];
+  remindersOn: boolean;
+  path: string;
+  settingsPath: string;
+}) {
+  const n = opts.members.length;
+  const list = opts.members.map((m) => `- ${m.name}: ${m.summary}`).join("\n");
+  await send(
+    opts.to,
+    `${opts.groupName}: ${n} ${n === 1 ? "member hasn't" : "members haven't"} finished ${opts.weekLabel} picks`,
+    `${opts.weekLabel} picks for ${opts.groupName} lock ${opts.deadline}. ${
+      n === 1 ? "This member has" : "These members have"
+    } started but not finished:
+
+${list}
+
+${
+  opts.remindersOn
+    ? "They get an automatic reminder at the same time, unless they've turned reminders off."
+    : "Automatic reminders are off for your group, so they haven't been emailed."
+}
+
+See the week:
+${SITE_URL}${opts.path}
+
+You're getting this because you're an admin of ${opts.groupName}. To stop these emails, turn them off on your group's admin page:
+${SITE_URL}${opts.settingsPath}
+`
+  );
+}

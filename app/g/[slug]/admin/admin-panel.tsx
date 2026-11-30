@@ -20,6 +20,7 @@ import {
   saveSettingsAction,
   setAutoRenewAction,
   setRoleAction,
+  setUnfinishedDigestAction,
 } from "./actions";
 import { AutoRenewCheckbox } from "@/app/start/start-form";
 
@@ -45,6 +46,7 @@ export default function AdminPanel({
   autoRenew,
   hasSubscription,
   renewsAt,
+  unfinishedDigestOn,
 }: {
   viewerId: string;
   name: string;
@@ -57,6 +59,7 @@ export default function AdminPanel({
   autoRenew: boolean;
   hasSubscription: boolean;
   renewsAt: string | null;
+  unfinishedDigestOn: boolean;
 }) {
   return (
     <>
@@ -71,6 +74,7 @@ export default function AdminPanel({
       <InviteCard inviteToken={inviteToken} />
       <MembersCard members={members} viewerId={viewerId} />
       <SettingsCard name={name} settings={settings} />
+      <YourEmailsCard unfinishedDigestOn={unfinishedDigestOn} />
     </>
   );
 }
@@ -338,6 +342,33 @@ function Toggle({
         <span className="block text-sm text-text-muted">{description}</span>
       </span>
     </label>
+  );
+}
+
+// Just for the admin viewing the page; other admins have their own.
+function YourEmailsCard({ unfinishedDigestOn }: { unfinishedDigestOn: boolean }) {
+  const { slug } = useGroup();
+  const { pending, run } = useAction();
+  const [on, setOn] = useState(unfinishedDigestOn);
+  return (
+    <Card>
+      <h2 className="font-semibold text-text mb-1">Your emails</h2>
+      <p className="text-sm text-text-muted mb-3">Only for you. Other admins choose their own.</p>
+      <fieldset disabled={pending}>
+        <Toggle
+          label="Who hasn't finished their picks"
+          description="About an hour before each week's picks first lock, email me a list of members who started their picks but haven't finished. Not sent when nobody is unfinished."
+          checked={on}
+          onChange={(v) => {
+            setOn(v);
+            run(
+              () => setUnfinishedDigestAction(slug, v),
+              v ? "You'll get the unfinished-picks email" : "Unfinished-picks email turned off"
+            );
+          }}
+        />
+      </fieldset>
+    </Card>
   );
 }
 
