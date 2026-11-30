@@ -1,6 +1,6 @@
 "use client";
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { clsx } from "clsx";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
@@ -80,11 +80,77 @@ export function PickStatusBar({
 
 type MemberProgress = EntryMember & { status: PickStatus };
 
+// A pick that didn't save, for admins. team is null while the group hides
+// picks and that game hasn't locked yet.
+export type SaveProblem = {
+  id: number;
+  memberName: string;
+  game: string;
+  team: string | null;
+  reason: string;
+  source: "server" | "device";
+  failedAt: string;
+  hasPickNow: boolean;
+};
+
+const noopSubscribe = () => () => {};
+
+function SaveProblems({ problems }: { problems: SaveProblem[] }) {
+  // Times show in the viewer's time zone, which only the browser knows.
+  const inBrowser = useSyncExternalStore(noopSubscribe, () => true, () => false);
+  return (
+    <details className="mt-3 border-t border-border pt-3">
+      <summary className="cursor-pointer text-sm font-semibold text-text">
+        Picks that didn’t save · {problems.length}
+      </summary>
+      <p className="mt-2 text-sm text-text-muted">
+        Each time a member’s pick was turned down or never reached us this
+        week. “Picked since” means they have a pick on that game now.
+      </p>
+      <ul className="mt-2 grid max-h-64 gap-2 overflow-y-auto pr-1">
+        {problems.map((p) => (
+          <li key={p.id} className="text-sm text-text">
+            <div className="flex flex-wrap items-center gap-x-2 gap-y-1">
+              <span className="font-medium">{p.memberName}</span>
+              <span className="text-text-muted">
+                {p.game}
+                {p.team ? ` · picked ${p.team}` : " · team hidden until lock"}
+              </span>
+              <Badge tone={p.hasPickNow ? "success" : "warning"}>
+                {p.hasPickNow ? "Picked since" : "No pick"}
+              </Badge>
+            </div>
+            <div className="text-text-muted">
+              {inBrowser && (
+                <>
+                  <time dateTime={p.failedAt}>
+                    {new Date(p.failedAt).toLocaleString([], {
+                      weekday: "short",
+                      month: "short",
+                      day: "numeric",
+                      hour: "numeric",
+                      minute: "2-digit",
+                    })}
+                  </time>
+                  {" · "}
+                </>
+              )}
+              {p.reason}
+              {p.source === "device" && " (reported by their device)"}
+            </div>
+          </li>
+        ))}
+      </ul>
+    </details>
+  );
+}
+
 // Every member of the group and how far along they are. Counts only.
 export function WhosIn({
   members,
   viewerId,
   reminders,
+  saveProblems,
   season,
   week,
   games,
@@ -93,6 +159,7 @@ export function WhosIn({
   members: MemberProgress[];
   viewerId?: string;
   reminders: { playedThisSeason: string[]; remindedRecently: string[] } | null;
+  saveProblems: SaveProblem[] | null;
   season: number;
   week: number;
   games: Parameters<typeof missedEntries>[1];
@@ -159,6 +226,7 @@ export function WhosIn({
           )}
         </div>
       )}
+      {saveProblems && saveProblems.length > 0 && <SaveProblems problems={saveProblems} />}
       {reminders && reminding && (
         <RemindPanel
           unfinished={unfinished}
