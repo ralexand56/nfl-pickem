@@ -125,7 +125,7 @@ ${footer}
   );
 }
 
-// To a group's admins, about an hour before a week's picks first lock: who
+// To a group's admins, about 10 minutes before a week's picks first lock: who
 // started their picks but hasn't finished.
 export async function sendUnfinishedDigest(opts: {
   to: string;
@@ -150,7 +150,7 @@ ${list}
 
 ${
   opts.remindersOn
-    ? "They get an automatic reminder at the same time, unless they've turned reminders off."
+    ? "They were sent an automatic reminder about an hour before the lock, unless they've turned reminders off."
     : "Automatic reminders are off for your group, so they haven't been emailed."
 }
 

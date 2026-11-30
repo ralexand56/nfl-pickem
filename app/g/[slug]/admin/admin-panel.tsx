@@ -357,7 +357,7 @@ function YourEmailsCard({ unfinishedDigestOn }: { unfinishedDigestOn: boolean })
       <fieldset disabled={pending}>
         <Toggle
           label="Who hasn't finished their picks"
-          description="About an hour before each week's picks first lock, email me a list of members who started their picks but haven't finished. Not sent when nobody is unfinished."
+          description="About 10 minutes before each week's first game, email me a list of members who started their picks but haven't finished. Not sent when nobody is unfinished."
           checked={on}
           onChange={(v) => {
             setOn(v);

@@ -17,6 +17,7 @@ import { parseGroupSettings } from "@/lib/group-settings";
 import {
   RECENT_MANUAL_MS,
   dueAtLock,
+  isDigestDue,
   isReminderDue,
   reminderLocks,
 } from "@/lib/auto-reminders";
@@ -30,7 +31,8 @@ import { reminderOneClickUrl, reminderStopUrl } from "@/lib/reminder-links";
 // (.github/workflows/pick-reminders.yml), which sends
 // "Authorization: Bearer $PICK_REMINDER_SECRET". Emails members who started
 // a week's picks but still have something that locks within about an hour,
-// and, before a week's first lock, tells each admin who hasn't finished.
+// and, about 10 minutes before a week's first lock, tells each admin who
+// still hasn't finished.
 export async function GET(req: Request) {
   const secret = process.env.PICK_REMINDER_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
@@ -62,7 +64,8 @@ export async function GET(req: Request) {
       const gs = weekGames.filter((g) => g.season === season && g.week === week);
       const locks = reminderLocks(gs, settings);
       const dueLocks = locks.filter((l) => isReminderDue(l, now));
-      if (dueLocks.length === 0) continue;
+      const digestDue = locks[0] !== undefined && isDigestDue(locks[0], now);
+      if (dueLocks.length === 0 && !digestDue) continue;
       if (!(await isSeasonActive(group.id, season))) continue;
 
       const [allMembers, weekPicks, tiebreakers, recentManual] = await Promise.all([
@@ -109,8 +112,8 @@ export async function GET(req: Request) {
         ? allMembers.filter((m) => !m.autoRemindersOff)
         : [];
 
-      // Admins hear who hasn't finished once a week, before the first lock.
-      if (locks[0] !== undefined && dueLocks.includes(locks[0])) {
+      // Admins hear who hasn't finished once a week, just before the first lock.
+      if (digestDue) {
         const result = await sendDigests({
           group,
           season,

@@ -50,6 +50,18 @@ export function isReminderDue(lockAt: number, nowMs: number) {
   return lead >= REMIND_MIN_LEAD_MS && lead <= REMIND_MAX_LEAD_MS;
 }
 
+// The admins' "who hasn't finished" email goes out right before the week's
+// first lock, after members have had their own reminder. With runs about
+// every 15 minutes (often a few late), the first run 16 to 1 minutes ahead
+// sends it, so it usually lands 5 to 15 minutes before kickoff.
+export const DIGEST_MIN_LEAD_MS = 1 * MINUTE;
+export const DIGEST_MAX_LEAD_MS = 16 * MINUTE;
+
+export function isDigestDue(lockAt: number, nowMs: number) {
+  const lead = lockAt - nowMs;
+  return lead >= DIGEST_MIN_LEAD_MS && lead <= DIGEST_MAX_LEAD_MS;
+}
+
 // What a member still needs to do before (or on the same game day as) a lock.
 export function dueAtLock({
   lockAt,
