@@ -53,7 +53,10 @@ export function PickStatusBar({
       <Card
         className={clsx(
           "flex flex-wrap items-center justify-between gap-x-4 gap-y-2 py-3 font-semibold text-text",
-          status.complete && "bg-success-muted border-transparent"
+          status.complete && "bg-success-muted border-transparent",
+          // Amber while something can still be picked, so it reads as a
+          // to-do. Once the week locks there's nothing to do, so it goes plain.
+          !status.complete && status.canStillFinish && "bg-warning-muted border-warning"
         )}
       >
         <span>
