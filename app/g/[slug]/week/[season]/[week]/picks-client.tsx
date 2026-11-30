@@ -83,7 +83,14 @@ export default function PicksClient({
 
   const uid = session?.user?.id;
 
-  const [pending, start] = useTransition();
+  const [refreshing, startRefresh] = useTransition();
+  // Picks the viewer tapped that the server data doesn't reflect yet. Shown
+  // right away so a tap is never lost while another pick is still saving.
+  const [optimistic, setOptimistic] = useState<Record<string, "HOME" | "AWAY">>({});
+  // Saves run one after another per game, so the last tap on a game wins.
+  const saveQueueRef = useRef<Record<string, Promise<void>>>({});
+  const [savingCount, setSavingCount] = useState(0);
+  const pending = refreshing || savingCount > 0;
   const [myTB, setMyTB] = useState<number | "">(
     tiebreakers.find((t) => t.userId === uid)?.mnfTotalPointsGuess ?? ""
   );
@@ -112,11 +119,29 @@ export default function PicksClient({
     return () => clearInterval(intervalId);
   }, []);
 
-  const myPicks = Object.fromEntries(
+  const savedPicks: Record<string, string> = Object.fromEntries(
     allPicks
       .filter((p) => p.picks.userId === uid)
       .map((p) => [p.picks.gameId, p.picks.pick])
   );
+  const myPicks: Record<string, string> = { ...savedPicks, ...optimistic };
+
+  // Once fresh server data shows a pick, stop overriding it locally.
+  useEffect(() => {
+    setOptimistic((o) => {
+      const next = { ...o };
+      let changed = false;
+      for (const [gameId, choice] of Object.entries(o)) {
+        if (!saveQueueRef.current[gameId] && savedPicks[gameId] === choice) {
+          delete next[gameId];
+          changed = true;
+        }
+      }
+      return changed ? next : o;
+    });
+    // savedPicks is rebuilt every render; allPicks is what actually changes.
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [allPicks, uid]);
 
   const memberStatuses = members.map((m) => ({
     id: m.id,
@@ -135,25 +160,46 @@ export default function PicksClient({
   const tiebreakerLocked =
     games.length > 0 && nowMs >= tiebreakerDeadlineMs(tiebreakerDeadline, games);
 
-  async function pick(gameId: string, pick: "HOME" | "AWAY") {
+  function pick(gameId: string, pick: "HOME" | "AWAY") {
     const game = games.find((g) => g.id === gameId);
     const team = pick === "HOME" ? game?.homeTeam : game?.awayTeam;
-    start(async () => {
+    setOptimistic((o) => ({ ...o, [gameId]: pick }));
+    setSavingCount((n) => n + 1);
+
+    const save = async () => {
+      let saved = false;
       try {
         const res = await fetch("/api/picks", {
           method: "POST",
           body: JSON.stringify({ group: group.slug, gameId, pick }),
         });
-        if (!res.ok) {
+        if (res.ok) {
+          saved = true;
+          toast.success(team ? `Pick saved: ${team}` : "Pick saved");
+        } else {
           const body = await res.json().catch(() => null);
-          toast.error(body?.error ?? "Failed to save pick");
-          return;
+          toast.error(body?.error ?? `Failed to save pick${team ? `: ${team}` : ""}`);
         }
-        router.refresh();
-        toast.success(team ? `Pick saved: ${team}` : "Pick saved");
       } catch {
-        toast.error("Failed to save pick");
+        toast.error(`Failed to save pick${team ? `: ${team}` : ""}`);
       }
+      // Undo a failed tap, unless a newer tap on this game replaced it.
+      if (!saved) {
+        setOptimistic((o) => {
+          if (o[gameId] !== pick) return o;
+          const next = { ...o };
+          delete next[gameId];
+          return next;
+        });
+      }
+    };
+
+    const run = (saveQueueRef.current[gameId] ?? Promise.resolve()).then(save);
+    saveQueueRef.current[gameId] = run;
+    run.finally(() => {
+      if (saveQueueRef.current[gameId] === run) delete saveQueueRef.current[gameId];
+      setSavingCount((n) => n - 1);
+      startRefresh(() => router.refresh());
     });
   }
 
@@ -344,7 +390,7 @@ export default function PicksClient({
                   </div>
                   <div className="grid grid-cols-2 gap-2 sm:flex sm:shrink-0">
                     <button
-                      disabled={!uid || g.status === "final" || pending || locked}
+                      disabled={!uid || g.status === "final" || locked}
                       onClick={() => pick(g.id, "AWAY")}
                       className={clsx(
                         "px-3 py-2 rounded-control border cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 transition-colors",
@@ -358,7 +404,7 @@ export default function PicksClient({
                       {g.awayTeam}
                     </button>
                     <button
-                      disabled={!uid || g.status === "final" || pending || locked}
+                      disabled={!uid || g.status === "final" || locked}
                       onClick={() => pick(g.id, "HOME")}
                       className={clsx(
                         "px-3 py-2 rounded-control border cursor-pointer disabled:cursor-not-allowed disabled:opacity-50 transition-colors",
