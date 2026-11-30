@@ -170,6 +170,32 @@ export const pickReminders = pgTable(
   (t) => [primaryKey({ columns: [t.groupId, t.userId, t.season, t.week] })]
 );
 
+// Picks that didn't save, so an admin can check a "my pick didn't go
+// through" claim later. "server": the server turned it down or the database
+// write failed. "device": the request never got an answer (no signal, app
+// closed), reported by the member's browser once it could reach us again.
+export const pickSaveFailures = pgTable(
+  "pick_save_failures",
+  {
+    id: serial("id").primaryKey(),
+    groupId: groupIdColumn(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    gameId: varchar("game_id", { length: 64 }).notNull(),
+    season: integer("season").notNull(),
+    week: integer("week").notNull(),
+    pick: text("pick").notNull(),
+    source: text("source").$type<"server" | "device">().notNull(),
+    reason: text("reason").notNull(),
+    // When it failed. For "device" rows this comes from the browser, which
+    // may report it a while later.
+    failedAt: timestamp("failed_at", { withTimezone: true }).notNull().defaultNow(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("pick_save_failures_group_week_idx").on(t.groupId, t.season, t.week)]
+);
+
 export const weeklyTiebreakers = pgTable(
   "weekly_tiebreakers",
   {

@@ -25,7 +25,8 @@ import {
 } from "@/lib/group-settings";
 import { getPickStatus } from "@/lib/pick-status";
 import { getWeekLabel, type WeekStatus } from "@/lib/weeks";
-import { PickStatusBar, WhosIn } from "./pick-progress";
+import { PickStatusBar, WhosIn, type SaveProblem } from "./pick-progress";
+import { flushPickFailures, queuePickFailure } from "./pick-failure-queue";
 
 // Extend the session user type to include 'id'
 import type { DefaultSession } from "next-auth";
@@ -52,6 +53,7 @@ export default function PicksClient({
   members,
   initialNowMs,
   reminders,
+  saveProblems,
   season,
   week,
   weekStatus,
@@ -69,6 +71,8 @@ export default function PicksClient({
   // The server's clock, so the first render matches on server and browser.
   initialNowMs: number;
   reminders: { playedThisSeason: string[]; remindedRecently: string[] } | null;
+  // Admins only: this week's picks that didn't save.
+  saveProblems: SaveProblem[] | null;
   season: number;
   week: number;
   weekStatus?: WeekStatus | null;
@@ -112,6 +116,14 @@ export default function PicksClient({
       tiebreakers.find((t) => t.userId === uid)?.mnfTotalPointsGuess ?? ""
     );
   }, [tiebreakers, uid]);
+
+  // Report saves that never got an answer, now and whenever we're back online.
+  useEffect(() => {
+    const flush = () => void flushPickFailures(group.slug);
+    flush();
+    window.addEventListener("online", flush);
+    return () => window.removeEventListener("online", flush);
+  }, [group.slug]);
 
   // Ticking clock for live countdown
   useEffect(() => {
@@ -176,12 +188,30 @@ export default function PicksClient({
         if (res.ok) {
           saved = true;
           toast.success(team ? `Pick saved: ${team}` : "Pick saved");
+          void flushPickFailures(group.slug);
         } else {
           const body = await res.json().catch(() => null);
           toast.error(body?.error ?? `Failed to save pick${team ? `: ${team}` : ""}`);
+          // Our server records the failures it answers. An answer without
+          // its error message came from somewhere in between (a timeout), so
+          // report that one ourselves.
+          if (!body?.error) {
+            queuePickFailure(group.slug, {
+              gameId,
+              pick,
+              reason: `No answer from the server (status ${res.status})`,
+              failedAt: Date.now(),
+            });
+          }
         }
       } catch {
         toast.error(`Failed to save pick${team ? `: ${team}` : ""}`);
+        queuePickFailure(group.slug, {
+          gameId,
+          pick,
+          reason: "Couldn't reach the server (no connection?)",
+          failedAt: Date.now(),
+        });
       }
       // Undo a failed tap, unless a newer tap on this game replaced it.
       if (!saved) {
@@ -293,6 +323,7 @@ export default function PicksClient({
           members={memberStatuses}
           viewerId={uid}
           reminders={reminders}
+          saveProblems={saveProblems}
           season={season}
           week={week}
           games={games}

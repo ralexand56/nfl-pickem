@@ -1,6 +1,13 @@
 import { db } from "@/db";
-import { games, picks, pickReminders, weeklyTiebreakers, users } from "@/db/schema";
-import { and, eq, inArray } from "drizzle-orm";
+import {
+  games,
+  picks,
+  pickReminders,
+  pickSaveFailures,
+  weeklyTiebreakers,
+  users,
+} from "@/db/schema";
+import { and, desc, eq, inArray } from "drizzle-orm";
 import PicksClient from "./picks-client";
 import PaymentTracker from "@/components/PaymentTracker";
 import { getWeekPayments } from "@/lib/payments";
@@ -128,6 +135,54 @@ export default async function WeekPage({
         })()
       : null;
 
+    // Admin-only: this week's picks that didn't save. The team stays hidden
+    // until that game locks when the group hides picks, like the picks do.
+    const saveProblems = viewer.isAdmin
+      ? (
+          await db
+            .select()
+            .from(pickSaveFailures)
+            .where(
+              and(
+                eq(pickSaveFailures.groupId, groupId),
+                eq(pickSaveFailures.season, seasonNumber),
+                eq(pickSaveFailures.week, weekNumber)
+              )
+            )
+            .orderBy(desc(pickSaveFailures.failedAt))
+            .limit(50)
+            .catch((error) => {
+              console.error("Couldn't load pick save failures:", error);
+              return [];
+            })
+        ).map((f) => {
+          const game = gameById.get(f.gameId);
+          const revealed =
+            !hidePicksUntilLock ||
+            f.userId === viewer.id ||
+            (!!game && (game.status === "final" || now >= pickDeadlineMs(pickDeadline, game, gs)));
+          const team = !game
+            ? null
+            : f.pick === "HOME"
+              ? game.homeTeam
+              : f.pick === "AWAY"
+                ? game.awayTeam
+                : null;
+          return {
+            id: f.id,
+            memberName: userMap[f.userId]?.name || "Member",
+            game: game ? `${game.awayTeam} @ ${game.homeTeam}` : f.gameId,
+            team: revealed ? team : null,
+            reason: f.reason,
+            source: f.source,
+            failedAt: f.failedAt.toISOString(),
+            hasPickNow: allPicks.some(
+              (p) => p.picks.userId === f.userId && p.picks.gameId === f.gameId
+            ),
+          };
+        })
+      : null;
+
     return (
       <PicksClient
         paymentTracker={
@@ -147,6 +202,7 @@ export default async function WeekPage({
         members={members}
         initialNowMs={now}
         reminders={reminders}
+        saveProblems={saveProblems}
         season={seasonNumber}
         week={weekNumber}
         weekStatus={getWeekStatus(seasonNumber, weekNumber, current)}
