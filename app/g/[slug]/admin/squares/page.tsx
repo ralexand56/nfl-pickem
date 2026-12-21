@@ -1,45 +1,36 @@
-import { db } from "@/db";
-import { superBowlSquaresConfig, superBowlSquares } from "@/db/schema";
-import { and, desc, eq } from "drizzle-orm";
 import Link from "next/link";
 import { notFound } from "next/navigation";
+import { and, asc, count, desc, eq, gt, isNotNull, ne } from "drizzle-orm";
+import { db } from "@/db";
+import { games, superBowlSquares, superBowlSquaresConfig } from "@/db/schema";
 import { requireGroupAdmin } from "@/lib/group";
+import { boardLocked, boardTitle, parseSplit, payouts } from "@/lib/squares";
 import CreateGameForm from "./create-game-form";
 
 export const dynamic = "force-dynamic";
 
-async function getGames(groupId: string) {
-  const games = await db
-    .select()
-    .from(superBowlSquaresConfig)
-    .where(eq(superBowlSquaresConfig.groupId, groupId))
-    .orderBy(desc(superBowlSquaresConfig.createdAt));
-
-  // Get square counts for each game
-  const gamesWithCounts = await Promise.all(
-    games.map(async (game) => {
-      const squares = await db
-        .select()
-        .from(superBowlSquares)
-        .where(
-          and(
-            eq(superBowlSquares.groupId, groupId),
-            eq(superBowlSquares.gameId, game.gameId)
-          )
-        );
-
-      const claimedCount = squares.filter((s) => s.userId !== null).length;
-      const totalRevenue = claimedCount * game.pricePerSquare;
-
-      return {
-        ...game,
-        claimedCount,
-        totalRevenue,
-      };
-    })
-  );
-
-  return gamesWithCounts;
+async function getBoards(groupId: string) {
+  const [boards, claimed] = await Promise.all([
+    db
+      .select({ config: superBowlSquaresConfig, kickoff: games.date })
+      .from(superBowlSquaresConfig)
+      .leftJoin(games, eq(games.id, superBowlSquaresConfig.nflGameId))
+      .where(eq(superBowlSquaresConfig.groupId, groupId))
+      .orderBy(desc(superBowlSquaresConfig.createdAt)),
+    db
+      .select({ boardId: superBowlSquares.gameId, n: count() })
+      .from(superBowlSquares)
+      .where(and(eq(superBowlSquares.groupId, groupId), isNotNull(superBowlSquares.userId)))
+      .groupBy(superBowlSquares.gameId),
+  ]);
+  const claimedBy = new Map(claimed.map((c) => [c.boardId, c.n]));
+  const now = Date.now();
+  return boards.map(({ config, kickoff }) => ({
+    config,
+    kickoff,
+    locked: boardLocked(config, kickoff?.getTime() ?? null, now),
+    claimedCount: claimedBy.get(config.gameId) ?? 0,
+  }));
 }
 
 export default async function SquaresGamesAdminPage({
@@ -49,83 +40,107 @@ export default async function SquaresGamesAdminPage({
 }) {
   const { slug } = await params;
   const { group } = await requireGroupAdmin(slug).catch(() => notFound());
-  const games = await getGames(group.id);
+  const [boards, upcoming] = await Promise.all([
+    getBoards(group.id),
+    db
+      .select({
+        id: games.id,
+        week: games.week,
+        season: games.season,
+        date: games.date,
+        awayTeam: games.awayTeam,
+        homeTeam: games.homeTeam,
+      })
+      .from(games)
+      .where(and(gt(games.date, new Date()), ne(games.status, "final")))
+      .orderBy(asc(games.date))
+      .limit(300),
+  ]);
+  const scheduleGames = upcoming.map((g) => ({ ...g, date: g.date.toISOString() }));
 
   return (
     <div className="p-6 max-w-6xl mx-auto">
-      <h1 className="text-2xl font-bold mb-6">Manage Squares Games</h1>
+      <h1 className="text-2xl font-bold mb-6 text-text">Squares boards</h1>
 
-      {/* Create New Game Section */}
-      <div className="mb-8 border rounded-lg p-6 bg-surface-muted">
-        <h2 className="text-xl font-semibold mb-4">Create New Game</h2>
-        <CreateGameForm />
+      <div className="mb-8 rounded-card border border-border p-6 bg-surface-muted">
+        <h2 className="text-xl font-semibold mb-1 text-text">Create a board</h2>
+        <p className="text-sm text-text-muted mb-4">
+          For any game: a holiday game, a rivalry, the Super Bowl, or a matchup
+          you type in yourself.
+        </p>
+        <CreateGameForm
+          scheduleGames={scheduleGames}
+          defaultSeason={scheduleGames[0]?.season ?? new Date().getFullYear()}
+        />
       </div>
 
-      {/* Existing Games List */}
       <div className="space-y-4">
-        <h2 className="text-xl font-semibold">Existing Games ({games.length})</h2>
+        <h2 className="text-xl font-semibold text-text">Your boards ({boards.length})</h2>
 
-        {games.length === 0 ? (
-          <p className="text-text-muted">No games created yet. Create one above!</p>
+        {boards.length === 0 ? (
+          <p className="text-text-muted">No boards yet. Create one above.</p>
         ) : (
           <div className="grid gap-4">
-            {games.map((game) => (
-              <div
-                key={game.id}
-                className="border rounded-lg p-4 hover:shadow-md transition-shadow"
-              >
-                <div className="flex justify-between items-start">
-                  <div className="flex-1">
-                    <div className="flex items-center gap-3 mb-2">
-                      <h3 className="text-lg font-semibold">
-                        {game.awayTeam} @ {game.homeTeam}
-                      </h3>
-                      {game.isLocked && (
+            {boards.map(({ config, kickoff, locked, claimedCount }) => (
+              <div key={config.id} className="rounded-card border border-border p-4">
+                <div className="flex flex-col gap-4 sm:flex-row sm:justify-between sm:items-start">
+                  <div className="flex-1 min-w-0">
+                    <div className="flex flex-wrap items-center gap-2 mb-2">
+                      <h3 className="text-lg font-semibold text-text">{boardTitle(config)}</h3>
+                      {locked ? (
                         <span className="px-2 py-1 bg-danger-muted text-danger text-xs rounded-full">
                           Locked
                         </span>
-                      )}
-                      {game.claimedCount === 100 && !game.isLocked && (
+                      ) : claimedCount === 100 ? (
                         <span className="px-2 py-1 bg-warning-muted text-warning text-xs rounded-full">
                           Full
                         </span>
-                      )}
+                      ) : null}
                     </div>
-
                     <div className="text-sm text-text-muted space-y-1">
-                      <p>
-                        <strong>Game ID:</strong> {game.gameId}
-                      </p>
-                      <p>
-                        <strong>Season:</strong> {game.season}
-                      </p>
-                      <p>
-                        <strong>Price:</strong> ${game.pricePerSquare} per square
-                      </p>
-                      <p>
-                        <strong>Squares Claimed:</strong> {game.claimedCount}/100
-                      </p>
-                      <p>
-                        <strong>Total Revenue:</strong> ${game.totalRevenue}
-                      </p>
-                      {game.homeNumbers && game.awayNumbers && (
-                        <p className="text-success">
-                          ✓ Numbers assigned
+                      {config.name && (
+                        <p>
+                          {config.awayTeam} @ {config.homeTeam}
                         </p>
+                      )}
+                      <p>
+                        ${config.pricePerSquare} per square · {claimedCount}/100 claimed · $
+                        {claimedCount * config.pricePerSquare} collected
+                      </p>
+                      <p>
+                        Payouts:{" "}
+                        {payouts(parseSplit(config.payoutSplit), config.pricePerSquare * 100)
+                          .map((p) => `${p.period} ${p.percent}%`)
+                          .join(" · ")}
+                      </p>
+                      <p>
+                        {config.lockAtKickoff && kickoff
+                          ? `Closes at kickoff (${kickoff.toLocaleString("en-US", {
+                              weekday: "short",
+                              month: "short",
+                              day: "numeric",
+                              hour: "numeric",
+                              minute: "2-digit",
+                              timeZone: "America/New_York",
+                            })} ET)`
+                          : "Closes when you lock it"}
+                      </p>
+                      {config.homeNumbers && config.awayNumbers && (
+                        <p className="text-success">✓ Numbers drawn</p>
                       )}
                     </div>
                   </div>
 
-                  <div className="flex flex-col gap-2">
+                  <div className="flex gap-2 sm:flex-col">
                     <Link
-                      href={`/g/${slug}/squares/${game.gameId}`}
-                      className="px-4 py-2 bg-brand-600 text-white rounded-lg hover:bg-brand-700 text-center text-sm"
+                      href={`/g/${slug}/squares/${config.gameId}`}
+                      className="px-4 py-2 bg-brand-600 text-white rounded-control hover:bg-brand-700 text-center text-sm"
                     >
-                      View Game
+                      View board
                     </Link>
                     <Link
-                      href={`/g/${slug}/admin/squares/${game.gameId}`}
-                      className="px-4 py-2 bg-brand-700 text-white rounded-lg hover:bg-brand-800 text-center text-sm"
+                      href={`/g/${slug}/admin/squares/${config.gameId}`}
+                      className="px-4 py-2 border border-border text-text rounded-control hover:bg-surface-muted text-center text-sm"
                     >
                       Manage
                     </Link>

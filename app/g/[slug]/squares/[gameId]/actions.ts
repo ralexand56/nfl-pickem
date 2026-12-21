@@ -1,7 +1,8 @@
 "use server";
 
 import { db } from "@/db";
-import { superBowlSquares, superBowlSquaresConfig } from "@/db/schema";
+import { superBowlSquares } from "@/db/schema";
+import { getBoard } from "@/lib/squares-server";
 import { isSeasonActive, requireGroupMember } from "@/lib/group";
 import { eq, and } from "drizzle-orm";
 import { revalidatePath } from "next/cache";
@@ -16,26 +17,11 @@ export async function claimSquareAction(
     const { group, viewer, settings } = await requireGroupMember(slug);
     if (!settings.squaresEnabled) throw new Error("Squares are turned off for this group");
 
-    // Check if config is locked
-    const config = await db
-      .select()
-      .from(superBowlSquaresConfig)
-      .where(
-        and(
-          eq(superBowlSquaresConfig.groupId, group.id),
-          eq(superBowlSquaresConfig.gameId, gameId)
-        )
-      )
-      .limit(1)
-      .then((rows) => rows[0]);
-
-    if (!config) {
-      throw new Error("Game configuration not found");
-    }
-
-    if (config.isLocked) {
-      throw new Error("Squares are locked");
-    }
+    // Locked by an admin, or at kickoff for boards that lock themselves.
+    const board = await getBoard(group.id, gameId);
+    if (!board) throw new Error("Board not found");
+    const { config } = board;
+    if (board.locked) throw new Error("This board is locked");
 
     if (!(await isSeasonActive(group.id, config.season))) {
       throw new Error(
@@ -108,26 +94,10 @@ export async function unclaimSquareAction(
     const { group, viewer, settings } = await requireGroupMember(slug);
     if (!settings.squaresEnabled) throw new Error("Squares are turned off for this group");
 
-    // Check if config is locked
-    const config = await db
-      .select()
-      .from(superBowlSquaresConfig)
-      .where(
-        and(
-          eq(superBowlSquaresConfig.groupId, group.id),
-          eq(superBowlSquaresConfig.gameId, gameId)
-        )
-      )
-      .limit(1)
-      .then((rows) => rows[0]);
-
-    if (!config) {
-      throw new Error("Game configuration not found");
-    }
-
-    if (config.isLocked) {
-      throw new Error("Squares are locked");
-    }
+    // Locked by an admin, or at kickoff for boards that lock themselves.
+    const board = await getBoard(group.id, gameId);
+    if (!board) throw new Error("Board not found");
+    if (board.locked) throw new Error("This board is locked");
 
     // Check if square exists and is owned by current user
     const existing = await db

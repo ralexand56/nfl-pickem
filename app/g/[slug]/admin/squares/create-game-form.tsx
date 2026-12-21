@@ -1,134 +1,270 @@
 "use client";
 
 import { useRouter } from "next/navigation";
-import { useState, useTransition } from "react";
+import { useState, useSyncExternalStore, useTransition } from "react";
 import { createGameAction } from "./actions";
 import { useGroup } from "@/components/GroupProvider";
+import { DEFAULT_SPLIT, validSplit } from "@/lib/squares";
+import { getWeekLabel } from "@/lib/weeks";
+import { PayoutFields, inputClass } from "./board-fields";
 
-export default function CreateGameForm() {
+export type ScheduleGame = {
+  id: string;
+  week: number;
+  season: number;
+  date: string;
+  awayTeam: string;
+  homeTeam: string;
+};
+
+const noopSubscribe = () => () => {};
+
+export default function CreateGameForm({
+  scheduleGames,
+  defaultSeason,
+}: {
+  scheduleGames: ScheduleGame[];
+  defaultSeason: number;
+}) {
   const router = useRouter();
   const [pending, startTransition] = useTransition();
   const { slug } = useGroup();
-  const [gameId, setGameId] = useState("");
-  const [homeTeam, setHomeTeam] = useState("");
+  // Kickoffs show in the viewer's time zone, which only the browser knows.
+  const inBrowser = useSyncExternalStore(noopSubscribe, () => true, () => false);
+
+  const [kind, setKind] = useState<"schedule" | "custom">(
+    scheduleGames.length > 0 ? "schedule" : "custom"
+  );
+  const [nflGameId, setNflGameId] = useState("");
   const [awayTeam, setAwayTeam] = useState("");
-  const [season, setSeason] = useState(2026);
+  const [homeTeam, setHomeTeam] = useState("");
+  const [season, setSeason] = useState(defaultSeason);
+  const [name, setName] = useState("");
   const [pricePerSquare, setPricePerSquare] = useState(5);
+  const [lockAtKickoff, setLockAtKickoff] = useState(true);
+  const [split, setSplit] = useState<number[]>(DEFAULT_SPLIT);
   const [error, setError] = useState<string | null>(null);
+
+  const chosen = scheduleGames.find((g) => g.id === nflGameId);
+  const matchup =
+    kind === "schedule"
+      ? chosen && `${chosen.awayTeam} @ ${chosen.homeTeam}`
+      : awayTeam.trim() && homeTeam.trim() && `${awayTeam.trim()} @ ${homeTeam.trim()}`;
+  const ready =
+    (kind === "schedule" ? !!chosen : !!matchup) && pricePerSquare >= 1 && validSplit(split);
+
+  const weeks = Array.from(new Set(scheduleGames.map((g) => `${g.season}:${g.week}`)));
+
+  function kickoff(date: string) {
+    return inBrowser
+      ? new Date(date).toLocaleString([], {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+        })
+      : "";
+  }
 
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-
-    // Generate gameId from team names if not provided
-    const finalGameId =
-      gameId.trim() ||
-      `${awayTeam.toLowerCase().replace(/\s+/g, "-")}-at-${homeTeam
-        .toLowerCase()
-        .replace(/\s+/g, "-")}`;
-
+    const common = { name, pricePerSquare, payoutSplit: split };
     startTransition(async () => {
       try {
-        await createGameAction(
+        const boardId = await createGameAction(
           slug,
-          finalGameId,
-          season,
-          homeTeam,
-          awayTeam,
-          pricePerSquare
+          kind === "schedule"
+            ? { ...common, kind, nflGameId, lockAtKickoff }
+            : { ...common, kind, awayTeam, homeTeam, season }
         );
-        // Reset form
-        setGameId("");
-        setHomeTeam("");
-        setAwayTeam("");
-        router.refresh();
+        router.push(`/g/${slug}/admin/squares/${boardId}`);
       } catch (e: unknown) {
-        setError(e instanceof Error ? e.message : "Failed to create game");
+        setError(e instanceof Error ? e.message : "Couldn't create the board");
       }
     });
   }
 
   return (
-    <form onSubmit={handleSubmit} className="space-y-4">
+    <form onSubmit={handleSubmit} className="space-y-5">
       {error && (
-        <div className="p-3 bg-danger-muted border border-danger rounded-lg text-danger text-sm">
+        <div className="p-3 bg-danger-muted border border-danger rounded-control text-danger text-sm">
           {error}
         </div>
       )}
 
-      <div className="grid grid-cols-2 gap-4">
-        <div>
-          <label className="block text-sm text-text-muted mb-1">
-            Away Team *
-          </label>
+      <fieldset className="space-y-2">
+        <legend className="block text-sm text-text-muted mb-1">Game</legend>
+        <label className="flex items-center gap-2 text-sm text-text cursor-pointer">
           <input
-            type="text"
-            value={awayTeam}
-            onChange={(e) => setAwayTeam(e.target.value)}
-            className="w-full border rounded-lg px-3 py-2"
-            required
-            placeholder="e.g., Kansas City Chiefs"
+            type="radio"
+            name="board-kind"
+            checked={kind === "schedule"}
+            disabled={scheduleGames.length === 0}
+            onChange={() => setKind("schedule")}
           />
-        </div>
-        <div>
-          <label className="block text-sm text-text-muted mb-1">
-            Home Team *
-          </label>
+          A game on the schedule
+          {scheduleGames.length === 0 && (
+            <span className="text-text-muted">(no upcoming games)</span>
+          )}
+        </label>
+        <label className="flex items-center gap-2 text-sm text-text cursor-pointer">
           <input
-            type="text"
-            value={homeTeam}
-            onChange={(e) => setHomeTeam(e.target.value)}
-            className="w-full border rounded-lg px-3 py-2"
-            required
-            placeholder="e.g., Philadelphia Eagles"
+            type="radio"
+            name="board-kind"
+            checked={kind === "custom"}
+            onChange={() => setKind("custom")}
           />
-        </div>
-      </div>
+          A custom matchup (type the teams)
+        </label>
+      </fieldset>
 
-      <div className="grid grid-cols-3 gap-4">
+      {kind === "schedule" ? (
         <div>
-          <label className="block text-sm text-text-muted mb-1">Season</label>
-          <input
-            type="number"
-            value={season}
-            onChange={(e) => setSeason(Number(e.target.value))}
-            className="w-full border rounded-lg px-3 py-2"
+          <label htmlFor="board-game" className="block text-sm text-text-muted mb-1">
+            Which game
+          </label>
+          <select
+            id="board-game"
+            value={nflGameId}
+            onChange={(e) => setNflGameId(e.target.value)}
+            className={inputClass}
             required
-          />
+          >
+            <option value="">Choose a game…</option>
+            {weeks.map((key) => {
+              const [s, w] = key.split(":").map(Number);
+              return (
+                <optgroup key={key} label={`${getWeekLabel(w)} · ${s}`}>
+                  {scheduleGames
+                    .filter((g) => g.season === s && g.week === w)
+                    .map((g) => (
+                      <option key={g.id} value={g.id}>
+                        {g.awayTeam} @ {g.homeTeam}
+                        {inBrowser ? ` · ${kickoff(g.date)}` : ""}
+                      </option>
+                    ))}
+                </optgroup>
+              );
+            })}
+          </select>
         </div>
+      ) : (
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div>
+            <label htmlFor="board-away" className="block text-sm text-text-muted mb-1">
+              Away team
+            </label>
+            <input
+              id="board-away"
+              type="text"
+              value={awayTeam}
+              onChange={(e) => setAwayTeam(e.target.value)}
+              className={inputClass}
+              required
+              placeholder="e.g. Kansas City Chiefs"
+            />
+          </div>
+          <div>
+            <label htmlFor="board-home" className="block text-sm text-text-muted mb-1">
+              Home team
+            </label>
+            <input
+              id="board-home"
+              type="text"
+              value={homeTeam}
+              onChange={(e) => setHomeTeam(e.target.value)}
+              className={inputClass}
+              required
+              placeholder="e.g. Philadelphia Eagles"
+            />
+          </div>
+          <div>
+            <label htmlFor="board-season" className="block text-sm text-text-muted mb-1">
+              Season
+            </label>
+            <input
+              id="board-season"
+              type="number"
+              value={season}
+              onChange={(e) => setSeason(Number(e.target.value))}
+              className={inputClass}
+              required
+            />
+          </div>
+        </div>
+      )}
+
+      <div className="grid gap-4 sm:grid-cols-2">
         <div>
-          <label className="block text-sm text-text-muted mb-1">
-            Price per Square ($)
+          <label htmlFor="board-name" className="block text-sm text-text-muted mb-1">
+            Game name (optional)
           </label>
           <input
+            id="board-name"
+            type="text"
+            value={name}
+            maxLength={80}
+            onChange={(e) => setName(e.target.value)}
+            className={inputClass}
+            placeholder={matchup ? `e.g. Christmas: ${matchup}` : "e.g. Christmas Day squares"}
+          />
+          <p className="mt-1 text-xs text-text-muted">
+            Shown as the board&apos;s title. Leave blank to use the matchup.
+          </p>
+        </div>
+        <div>
+          <label htmlFor="board-price" className="block text-sm text-text-muted mb-1">
+            Price per square ($)
+          </label>
+          <input
+            id="board-price"
             type="number"
             value={pricePerSquare}
             onChange={(e) => setPricePerSquare(Number(e.target.value))}
-            className="w-full border rounded-lg px-3 py-2"
+            className={inputClass}
             required
-            min="1"
-          />
-        </div>
-        <div>
-          <label className="block text-sm text-text-muted mb-1">
-            Game ID (optional)
-          </label>
-          <input
-            type="text"
-            value={gameId}
-            onChange={(e) => setGameId(e.target.value)}
-            className="w-full border rounded-lg px-3 py-2"
-            placeholder="Auto-generated from teams"
+            min={1}
+            step={1}
           />
         </div>
       </div>
 
+      <fieldset className="space-y-2">
+        <legend className="block text-sm text-text-muted mb-1">Close claiming</legend>
+        <label className="flex items-center gap-2 text-sm text-text cursor-pointer">
+          <input
+            type="radio"
+            name="board-lock"
+            checked={kind === "schedule" && lockAtKickoff}
+            disabled={kind === "custom"}
+            onChange={() => setLockAtKickoff(true)}
+          />
+          At kickoff, automatically
+          {kind === "custom" && (
+            <span className="text-text-muted">(only for games on the schedule)</span>
+          )}
+        </label>
+        <label className="flex items-center gap-2 text-sm text-text cursor-pointer">
+          <input
+            type="radio"
+            name="board-lock"
+            checked={kind === "custom" || !lockAtKickoff}
+            onChange={() => setLockAtKickoff(false)}
+          />
+          When I lock the board
+        </label>
+      </fieldset>
+
+      <PayoutFields split={split} onChange={setSplit} />
+
       <button
         type="submit"
-        disabled={pending || !homeTeam || !awayTeam}
-        className="px-6 py-2 bg-success text-white rounded-lg hover:opacity-90 disabled:opacity-50"
+        disabled={pending || !ready}
+        className="px-6 py-2 bg-brand-600 text-white rounded-control hover:bg-brand-700 disabled:opacity-50"
       >
-        {pending ? "Creating..." : "Create Game"}
+        {pending ? "Creating…" : "Create board"}
       </button>
     </form>
   );

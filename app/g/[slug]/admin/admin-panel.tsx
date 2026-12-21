@@ -541,11 +541,11 @@ function SettingsCard({ name, settings }: { name: string; settings: GroupSetting
 
         <section className="space-y-3">
           <h3 className="text-sm font-semibold text-text uppercase tracking-wide">
-            Super Bowl squares
+            Squares
           </h3>
           <Toggle
-            label="Super Bowl squares"
-            description="A 10×10 board members claim squares on, with random numbers drawn once it's full."
+            label="Squares boards"
+            description="10×10 boards for any game (the Super Bowl, holiday games, rivalries) that members claim squares on, with random numbers drawn once it's full."
             checked={s.squaresEnabled}
             onChange={(v) => set("squaresEnabled", v)}
           />

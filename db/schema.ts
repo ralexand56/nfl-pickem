@@ -308,6 +308,15 @@ export const superBowlSquaresConfig = pgTable(
     isLocked: boolean("is_locked").default(false), // Lock when numbers are assigned
     pricePerSquare: integer("price_per_square").notNull().default(5),
     createdAt: timestamp("created_at", { withTimezone: true }).defaultNow(),
+    // Shown as the board's title; falls back to "Away @ Home".
+    name: text("name"),
+    // The schedule game this board is for (games.id), or null for a custom
+    // matchup typed in by hand.
+    nflGameId: varchar("nfl_game_id", { length: 64 }),
+    // Stop claiming at that game's kickoff without an admin locking it.
+    lockAtKickoff: boolean("lock_at_kickoff").notNull().default(false),
+    // [Q1, halftime, Q3, final] percentages adding to 100; null = 20/20/20/40.
+    payoutSplit: jsonb("payout_split").$type<number[]>(),
   },
   (t) => [unique("squares_config_group_game_unique").on(t.groupId, t.gameId)],
 );

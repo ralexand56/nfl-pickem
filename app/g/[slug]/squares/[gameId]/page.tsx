@@ -1,5 +1,8 @@
+import type { Metadata } from "next";
 import { db } from "@/db";
-import { superBowlSquares, superBowlSquaresConfig } from "@/db/schema";
+import { superBowlSquares } from "@/db/schema";
+import { getBoard } from "@/lib/squares-server";
+import { boardTitle, parseSplit, payouts } from "@/lib/squares";
 import { and, eq } from "drizzle-orm";
 import { getGroupContext } from "@/lib/group";
 import { notFound } from "next/navigation";
@@ -8,6 +11,25 @@ import { getUserMap } from "@/lib/users";
 import Card from "@/components/ui/Card";
 
 export const dynamic = "force-dynamic";
+
+// The browser tab shows the game's name too, e.g. "Christmas: Packers @ Bears".
+export async function generateMetadata({
+  params,
+}: {
+  params: Promise<{ slug: string; gameId: string }>;
+}): Promise<Metadata> {
+  const { slug, gameId } = await params;
+  const ctx = await getGroupContext(slug);
+  const board = ctx ? await getBoard(ctx.group.id, gameId) : null;
+  return { title: board ? `${boardTitle(board.config)} · Squares` : "Squares" };
+}
+
+const PERIOD_MOMENT: Record<string, string> = {
+  Q1: "the end of Q1",
+  Halftime: "halftime",
+  Q3: "the end of Q3",
+  Final: "the final score",
+};
 
 export default async function SquaresPage({
   params,
@@ -19,22 +41,22 @@ export default async function SquaresPage({
   if (!ctx || !ctx.settings.squaresEnabled) notFound();
   const groupId = ctx.group.id;
 
-  // Get config for this game
-  const config = await db
-    .select()
-    .from(superBowlSquaresConfig)
-    .where(
-      and(
-        eq(superBowlSquaresConfig.groupId, groupId),
-        eq(superBowlSquaresConfig.gameId, gameId)
-      )
-    )
-    .limit(1)
-    .then((rows) => rows[0]);
-
-  if (!config) {
-    notFound();
-  }
+  const board = await getBoard(groupId, gameId);
+  if (!board) notFound();
+  const { config, locked, kickoffMs } = board;
+  const pot = config.pricePerSquare * 100;
+  const prizes = payouts(parseSplit(config.payoutSplit), pot);
+  const kickoffLabel =
+    kickoffMs != null
+      ? new Date(kickoffMs).toLocaleString("en-US", {
+          weekday: "short",
+          month: "short",
+          day: "numeric",
+          hour: "numeric",
+          minute: "2-digit",
+          timeZone: "America/New_York",
+        }) + " ET"
+      : null;
 
   // Get all squares for this game
   const squares = await db
@@ -56,10 +78,11 @@ export default async function SquaresPage({
 
   return (
     <main className="max-w-7xl mx-auto p-6">
-      <h1 className="text-3xl font-bold mb-2 text-text">Super Bowl Squares</h1>
+      <h1 className="text-3xl font-bold mb-2 text-text">{boardTitle(config)}</h1>
       <p className="text-text-muted mb-6">
-        ${config.pricePerSquare} per square · {config.awayTeam} vs{" "}
-        {config.homeTeam}
+        ${config.pricePerSquare} per square · {config.awayTeam} @ {config.homeTeam}
+        {kickoffLabel && ` · ${kickoffLabel}`}
+        {locked && <span className="ml-2 font-semibold">• LOCKED</span>}
         {isBoardFull && (
           <span className="ml-2 text-warning font-semibold">
             • BOARD FULL
@@ -73,14 +96,23 @@ export default async function SquaresPage({
           <li>• Click any available square to claim it for ${config.pricePerSquare}</li>
           <li>• Click your own square again to unclaim it (green squares)</li>
           <li>
+            •{" "}
+            {config.lockAtKickoff && kickoffLabel
+              ? `Claiming closes at kickoff (${kickoffLabel})`
+              : "Claiming closes when the admin locks the board"}
+          </li>
+          <li>
             • After all squares are filled, random numbers (0-9) will be assigned
             to each row and column
           </li>
           <li>
-            • Winners are determined by the last digit of each team&apos;s score at
-            the end of each quarter
+            • A square wins when its numbers match the last digit of each
+            team&apos;s score at: {prizes.map((p) => PERIOD_MOMENT[p.period]).join(", ")}
           </li>
-          <li>• Prize pool will be split: Q1 (20% - ${config.pricePerSquare * 20}), Q2 (20% - ${config.pricePerSquare * 20}), Q3 (20% - ${config.pricePerSquare * 20}), Final (40% - ${config.pricePerSquare * 40})</li>
+          <li>
+            • Prize pool (${pot} when full):{" "}
+            {prizes.map((p) => `${p.period} ${p.percent}% ($${p.amount})`).join(" · ")}
+          </li>
         </ul>
       </Card>
 
@@ -90,10 +122,11 @@ export default async function SquaresPage({
         userMap={userMap}
         gameId={gameId}
         isBoardFull={isBoardFull}
+        locked={locked}
       />
 
       <div className="mt-6 text-sm text-text-muted">
-        <p>Total pot: ${config.pricePerSquare * 100}</p>
+        <p>Total pot: ${pot}</p>
         <p>
           Claimed squares: {squares.filter((s) => s.userId).length} / 100
         </p>
