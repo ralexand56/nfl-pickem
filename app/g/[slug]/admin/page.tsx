@@ -81,9 +81,9 @@ export default async function GroupAdminPage({
 
       {ctx.settings.squaresEnabled && (
         <Card>
-          <h2 className="font-semibold text-text mb-1">Super Bowl squares boards</h2>
+          <h2 className="font-semibold text-text mb-1">Squares boards</h2>
           <p className="text-sm text-text-muted mb-3">
-            Create boards, set teams and price, draw numbers, and lock the board.
+            Create a board for any game, set the price and payouts, draw numbers, and lock it.
           </p>
           <Link
             href={`/g/${slug}/admin/squares`}

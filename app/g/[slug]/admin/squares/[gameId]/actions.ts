@@ -5,6 +5,8 @@ import { superBowlSquaresConfig } from "@/db/schema";
 import { requireGroupAdmin } from "@/lib/group";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
+import { getBoard } from "@/lib/squares-server";
+import { validSplit } from "@/lib/squares";
 
 // Every action is limited to the admin's own group, so a board id from
 // another group matches nothing.
@@ -41,11 +43,37 @@ function shuffledDigits() {
 export async function updateConfigAction(
   slug: string,
   gameId: string,
-  homeTeam: string,
-  awayTeam: string,
-  pricePerSquare: number
+  input: {
+    name: string;
+    homeTeam: string;
+    awayTeam: string;
+    pricePerSquare: number;
+    payoutSplit: number[];
+    lockAtKickoff: boolean;
+  }
 ): Promise<void> {
-  await updateBoard(slug, gameId, { homeTeam, awayTeam, pricePerSquare });
+  const { group } = await requireGroupAdmin(slug);
+  const board = await getBoard(group.id, gameId);
+  if (!board) throw new Error("Board not found");
+  if (board.locked) throw new Error("Unlock the board to change its settings");
+  if (!Number.isInteger(input.pricePerSquare) || input.pricePerSquare < 1) {
+    throw new Error("Price per square must be at least $1");
+  }
+  if (!validSplit(input.payoutSplit)) {
+    throw new Error("Payouts must be whole percentages that add up to 100, with something for the final");
+  }
+  // A schedule game's teams come from the schedule; custom boards can rename them.
+  const linked = !!board.config.nflGameId;
+  const homeTeam = input.homeTeam.trim();
+  const awayTeam = input.awayTeam.trim();
+  if (!linked && (!homeTeam || !awayTeam)) throw new Error("Enter both teams");
+  await updateBoard(slug, gameId, {
+    name: input.name.trim().slice(0, 80) || null,
+    pricePerSquare: input.pricePerSquare,
+    payoutSplit: input.payoutSplit,
+    lockAtKickoff: linked && input.lockAtKickoff,
+    ...(linked ? {} : { homeTeam, awayTeam }),
+  });
 }
 
 export async function generateNumbersAction(
@@ -62,9 +90,10 @@ export async function lockBoardAction(slug: string, gameId: string): Promise<voi
   await updateBoard(slug, gameId, { isLocked: true });
 }
 
+// Also turns off locking at kickoff, or a board past kickoff would stay shut.
 export async function unlockBoardAction(
   slug: string,
   gameId: string
 ): Promise<void> {
-  await updateBoard(slug, gameId, { isLocked: false });
+  await updateBoard(slug, gameId, { isLocked: false, lockAtKickoff: false });
 }

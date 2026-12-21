@@ -19,12 +19,15 @@ export default function SquaresGrid({
   userMap,
   gameId,
   isBoardFull,
+  locked,
 }: {
   squares: SelectSuperBowlSquare[];
   config: SelectSuperBowlSquaresConfig;
   userMap: UserMap;
   gameId: string;
   isBoardFull: boolean;
+  // Locked by an admin, or past kickoff on a board that locks itself.
+  locked: boolean;
 }) {
   const { data: session } = useSession();
   const router = useRouter();
@@ -51,7 +54,7 @@ export default function SquaresGrid({
       return;
     }
 
-    if (config.isLocked ?? false) {
+    if (locked) {
       toast.error("Board is locked - no more changes can be made");
       return;
     }
@@ -142,7 +145,7 @@ export default function SquaresGrid({
                   disabled={
                     pending ||
                     (isOwned && !isMine) ||
-                    (config.isLocked ?? false)
+                    locked
                   }
                   className={`${CELL} ${ROW_H} text-[10px] sm:text-xs flex items-center justify-center transition-colors ${
                     isMine
@@ -183,11 +186,11 @@ export default function SquaresGrid({
         ))}
       </div>
 
-      {isBoardFull && !(config.isLocked ?? false) ? (
+      {isBoardFull && !locked ? (
         <div className="mt-4 p-3 bg-brand-50 border border-brand-200 rounded-control text-sm text-text">
-          <strong>Board is Full!</strong> All 100 squares are claimed. Players can still make changes until the admin locks the board.
+          <strong>Board is Full!</strong> All 100 squares are claimed. Players can still make changes until the board locks.
         </div>
-      ) : !(config.isLocked ?? false) ? (
+      ) : !locked ? (
         <div className="mt-4 p-3 bg-warning-muted rounded-control text-sm text-text">
           <strong>Note:</strong> Numbers will be randomly assigned after all
           squares are filled.

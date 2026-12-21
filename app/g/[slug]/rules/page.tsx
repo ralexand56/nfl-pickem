@@ -121,13 +121,13 @@ export default async function RulesPage({
         )}
 
         {s.squaresEnabled && (
-          <Section title="Super Bowl squares">
+          <Section title="Squares">
             <Rule>
-              The group runs a Super Bowl squares board.{" "}
+              The group runs squares boards for some games.{" "}
               <a href={`${base}/squares`} className="text-link hover:underline">
-                See the board
+                See the boards
               </a>{" "}
-              for the price per square, how the numbers are drawn, and the payouts.
+              for each one&apos;s price per square, when claiming closes, and the payouts.
             </Rule>
           </Section>
         )}

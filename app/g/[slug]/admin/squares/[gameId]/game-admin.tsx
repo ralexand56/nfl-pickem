@@ -10,21 +10,45 @@ import {
   unlockBoardAction,
 } from "./actions";
 import { useGroup } from "@/components/GroupProvider";
+import { useToast } from "@/components/Toast";
 import type { SelectSuperBowlSquaresConfig } from "@/db/schema";
+import { parseSplit, validSplit } from "@/lib/squares";
+import { PayoutFields, inputClass } from "../board-fields";
 
 export default function GameAdmin({
   config,
   gameId,
+  locked,
+  kickoff,
 }: {
   config: SelectSuperBowlSquaresConfig;
   gameId: string;
+  // Locked by an admin, or past kickoff on a board that locks itself.
+  locked: boolean;
+  kickoff: string | null;
 }) {
   const router = useRouter();
+  const toast = useToast();
   const [pending, startTransition] = useTransition();
   const { slug } = useGroup();
+  const linked = !!config.nflGameId;
+  const [name, setName] = useState(config.name ?? "");
   const [homeTeam, setHomeTeam] = useState(config.homeTeam);
   const [awayTeam, setAwayTeam] = useState(config.awayTeam);
   const [pricePerSquare, setPricePerSquare] = useState(config.pricePerSquare);
+  const [split, setSplit] = useState(() => parseSplit(config.payoutSplit));
+  const [lockAtKickoff, setLockAtKickoff] = useState(config.lockAtKickoff);
+  const kickoffLabel = kickoff
+    ? new Date(kickoff).toLocaleString("en-US", {
+        weekday: "short",
+        month: "short",
+        day: "numeric",
+        hour: "numeric",
+        minute: "2-digit",
+        timeZone: "America/New_York",
+      }) + " ET"
+    : null;
+  const lockedByKickoff = locked && !config.isLocked;
 
   const homeNumbers = config.homeNumbers
     ? JSON.parse(config.homeNumbers)
@@ -35,8 +59,20 @@ export default function GameAdmin({
 
   function handleUpdateConfig() {
     startTransition(async () => {
-      await updateConfigAction(slug, gameId, homeTeam, awayTeam, pricePerSquare);
-      router.refresh();
+      try {
+        await updateConfigAction(slug, gameId, {
+          name,
+          homeTeam,
+          awayTeam,
+          pricePerSquare,
+          payoutSplit: split,
+          lockAtKickoff,
+        });
+        toast.success("Board settings saved");
+        router.refresh();
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Couldn't save the board");
+      }
     });
   }
 
@@ -88,53 +124,110 @@ export default function GameAdmin({
   return (
     <div className="space-y-6">
       {/* Config Section */}
-      <div className="border rounded-lg p-4">
-        <h2 className="text-lg font-semibold mb-4">Game Configuration</h2>
-        <div className="space-y-4">
+      <div className="rounded-card border border-border p-4">
+        <h2 className="text-lg font-semibold mb-1 text-text">Board settings</h2>
+        {locked && (
+          <p className="text-sm text-text-muted mb-3">
+            The board is locked, so its settings can&apos;t change. Unlock it below to edit.
+          </p>
+        )}
+        <fieldset disabled={locked} className="space-y-4">
           <div>
-            <label className="block text-sm text-text-muted mb-1">
-              Home Team
+            <label htmlFor="board-name" className="block text-sm text-text-muted mb-1">
+              Game name
             </label>
             <input
+              id="board-name"
               type="text"
-              value={homeTeam}
-              onChange={(e) => setHomeTeam(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
-              disabled={config.isLocked ?? false}
+              value={name}
+              maxLength={80}
+              onChange={(e) => setName(e.target.value)}
+              className={inputClass}
+              placeholder={`${awayTeam} @ ${homeTeam}`}
             />
+            <p className="mt-1 text-xs text-text-muted">
+              Shown as the board&apos;s title. Leave blank to use the matchup.
+            </p>
           </div>
+          {linked ? (
+            <p className="text-sm text-text-muted">
+              Teams come from the schedule: {config.awayTeam} @ {config.homeTeam}
+              {kickoffLabel && `, kickoff ${kickoffLabel}`}.
+            </p>
+          ) : (
+            <div className="grid gap-4 sm:grid-cols-2">
+              <div>
+                <label htmlFor="board-away" className="block text-sm text-text-muted mb-1">
+                  Away team
+                </label>
+                <input
+                  id="board-away"
+                  type="text"
+                  value={awayTeam}
+                  onChange={(e) => setAwayTeam(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+              <div>
+                <label htmlFor="board-home" className="block text-sm text-text-muted mb-1">
+                  Home team
+                </label>
+                <input
+                  id="board-home"
+                  type="text"
+                  value={homeTeam}
+                  onChange={(e) => setHomeTeam(e.target.value)}
+                  className={inputClass}
+                />
+              </div>
+            </div>
+          )}
           <div>
-            <label className="block text-sm text-text-muted mb-1">
-              Away Team
+            <label htmlFor="board-price" className="block text-sm text-text-muted mb-1">
+              Price per square ($)
             </label>
             <input
-              type="text"
-              value={awayTeam}
-              onChange={(e) => setAwayTeam(e.target.value)}
-              className="w-full border rounded-lg px-3 py-2"
-              disabled={config.isLocked ?? false}
-            />
-          </div>
-          <div>
-            <label className="block text-sm text-text-muted mb-1">
-              Price Per Square ($)
-            </label>
-            <input
+              id="board-price"
               type="number"
+              min={1}
+              step={1}
               value={pricePerSquare}
               onChange={(e) => setPricePerSquare(Number(e.target.value))}
-              className="w-full border rounded-lg px-3 py-2"
-              disabled={config.isLocked ?? false}
+              className={inputClass}
             />
           </div>
+          {linked && (
+            <fieldset className="space-y-2">
+              <legend className="block text-sm text-text-muted mb-1">Close claiming</legend>
+              <label className="flex items-center gap-2 text-sm text-text cursor-pointer">
+                <input
+                  type="radio"
+                  name="board-lock"
+                  checked={lockAtKickoff}
+                  onChange={() => setLockAtKickoff(true)}
+                />
+                At kickoff, automatically
+              </label>
+              <label className="flex items-center gap-2 text-sm text-text cursor-pointer">
+                <input
+                  type="radio"
+                  name="board-lock"
+                  checked={!lockAtKickoff}
+                  onChange={() => setLockAtKickoff(false)}
+                />
+                When I lock the board
+              </label>
+            </fieldset>
+          )}
+          <PayoutFields split={split} onChange={setSplit} />
           <button
             onClick={handleUpdateConfig}
-            disabled={pending || (config.isLocked ?? false)}
-            className="px-4 py-2 bg-brand-600 text-white rounded-lg disabled:opacity-50"
+            disabled={pending || pricePerSquare < 1 || !validSplit(split)}
+            className="px-4 py-2 bg-brand-600 text-white rounded-control disabled:opacity-50"
           >
-            {pending ? "Updating..." : "Update Configuration"}
+            {pending ? "Saving…" : "Save settings"}
           </button>
-        </div>
+        </fieldset>
       </div>
 
       {/* Numbers Section */}
@@ -173,11 +266,16 @@ export default function GameAdmin({
       {/* Lock Section */}
       <div className="border rounded-lg p-4">
         <h2 className="text-lg font-semibold mb-4">Board Status</h2>
-        {config.isLocked ? (
+        {locked ? (
           <div className="space-y-4">
             <p className="text-success font-semibold">
               ✓ Board is locked - No more squares can be claimed
             </p>
+            {lockedByKickoff && (
+              <p className="text-sm text-text-muted">
+                It locked itself at kickoff. Unlocking also turns off locking at kickoff.
+              </p>
+            )}
             <button
               onClick={handleUnlockBoard}
               disabled={pending}
@@ -191,6 +289,8 @@ export default function GameAdmin({
             <p className="text-sm text-text-muted">
               Lock the board to prevent any more squares from being claimed.
               Do this after numbers are assigned.
+              {config.lockAtKickoff && kickoffLabel &&
+                ` Otherwise it locks itself at kickoff (${kickoffLabel}).`}
             </p>
             <button
               onClick={handleLockBoard}
@@ -209,7 +309,7 @@ export default function GameAdmin({
           href={`/g/${slug}/squares/${gameId}`}
           className="text-link hover:underline font-semibold"
         >
-          → View Public Squares Page
+          → View the board
         </Link>
       </div>
 
@@ -219,7 +319,7 @@ export default function GameAdmin({
           href={`/g/${slug}/admin/squares`}
           className="text-text-muted hover:underline"
         >
-          ← Back to All Games
+          ← Back to all boards
         </Link>
       </div>
     </div>
