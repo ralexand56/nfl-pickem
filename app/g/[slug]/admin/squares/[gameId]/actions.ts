@@ -6,7 +6,13 @@ import { requireGroupAdmin } from "@/lib/group";
 import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getBoard } from "@/lib/squares-server";
-import { validSplit } from "@/lib/squares";
+import {
+  isEmptySquareRule,
+  parsePeriodScores,
+  validSplit,
+  type EmptySquareRule,
+  type PeriodScore,
+} from "@/lib/squares";
 
 // Every action is limited to the admin's own group, so a board id from
 // another group matches nothing.
@@ -50,6 +56,7 @@ export async function updateConfigAction(
     pricePerSquare: number;
     payoutSplit: number[];
     lockAtKickoff: boolean;
+    emptySquareRule: EmptySquareRule;
   }
 ): Promise<void> {
   const { group } = await requireGroupAdmin(slug);
@@ -62,6 +69,7 @@ export async function updateConfigAction(
   if (!validSplit(input.payoutSplit)) {
     throw new Error("Payouts must be whole percentages that add up to 100, with something for the final");
   }
+  if (!isEmptySquareRule(input.emptySquareRule)) throw new Error("Choose what happens to an empty winning square");
   // A schedule game's teams come from the schedule; custom boards can rename them.
   const linked = !!board.config.nflGameId;
   const homeTeam = input.homeTeam.trim();
@@ -72,6 +80,7 @@ export async function updateConfigAction(
     pricePerSquare: input.pricePerSquare,
     payoutSplit: input.payoutSplit,
     lockAtKickoff: linked && input.lockAtKickoff,
+    emptySquareRule: input.emptySquareRule,
     ...(linked ? {} : { homeTeam, awayTeam }),
   });
 }
@@ -96,4 +105,23 @@ export async function unlockBoardAction(
   gameId: string
 ): Promise<void> {
   await updateBoard(slug, gameId, { isLocked: false, lockAtKickoff: false });
+}
+
+// Scores typed in by an admin, for custom matchups or to correct the live
+// ones. Blank periods stay null. Live scores won't overwrite these.
+export async function saveScoresAction(
+  slug: string,
+  gameId: string,
+  scores: (PeriodScore | null)[]
+): Promise<void> {
+  const clean = parsePeriodScores(scores);
+  if (scores.some((s, i) => s && !clean[i])) {
+    throw new Error("Scores must be whole numbers, 0 or more");
+  }
+  await updateBoard(slug, gameId, { periodScores: clean, scoresManual: true });
+}
+
+// Back to live scores for a board tied to a schedule game.
+export async function switchToLiveScoresAction(slug: string, gameId: string): Promise<void> {
+  await updateBoard(slug, gameId, { periodScores: null, scoresManual: false });
 }

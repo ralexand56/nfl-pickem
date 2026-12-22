@@ -12,8 +12,9 @@ import {
 import { useGroup } from "@/components/GroupProvider";
 import { useToast } from "@/components/Toast";
 import type { SelectSuperBowlSquaresConfig } from "@/db/schema";
-import { parseSplit, validSplit } from "@/lib/squares";
-import { PayoutFields, inputClass } from "../board-fields";
+import { parsePeriodScores, parseSplit, payouts, validSplit } from "@/lib/squares";
+import { EmptySquareField, PayoutFields, inputClass } from "../board-fields";
+import ScoresCard from "./scores-card";
 
 export default function GameAdmin({
   config,
@@ -38,6 +39,7 @@ export default function GameAdmin({
   const [pricePerSquare, setPricePerSquare] = useState(config.pricePerSquare);
   const [split, setSplit] = useState(() => parseSplit(config.payoutSplit));
   const [lockAtKickoff, setLockAtKickoff] = useState(config.lockAtKickoff);
+  const [emptySquareRule, setEmptySquareRule] = useState(config.emptySquareRule);
   const kickoffLabel = kickoff
     ? new Date(kickoff).toLocaleString("en-US", {
         weekday: "short",
@@ -67,6 +69,7 @@ export default function GameAdmin({
           pricePerSquare,
           payoutSplit: split,
           lockAtKickoff,
+          emptySquareRule,
         });
         toast.success("Board settings saved");
         router.refresh();
@@ -220,6 +223,7 @@ export default function GameAdmin({
             </fieldset>
           )}
           <PayoutFields split={split} onChange={setSplit} />
+          <EmptySquareField value={emptySquareRule} onChange={setEmptySquareRule} />
           <button
             onClick={handleUpdateConfig}
             disabled={pending || pricePerSquare < 1 || !validSplit(split)}
@@ -229,6 +233,17 @@ export default function GameAdmin({
           </button>
         </fieldset>
       </div>
+
+      <ScoresCard
+        key={JSON.stringify(config.periodScores)}
+        gameId={gameId}
+        scores={parsePeriodScores(config.periodScores)}
+        manual={config.scoresManual}
+        linked={linked}
+        payingPeriods={payouts(parseSplit(config.payoutSplit), 100).map((p) => p.period)}
+        awayTeam={config.awayTeam}
+        homeTeam={config.homeTeam}
+      />
 
       {/* Numbers Section */}
       <div className="border rounded-lg p-4">

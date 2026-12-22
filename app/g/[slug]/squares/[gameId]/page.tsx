@@ -2,7 +2,17 @@ import type { Metadata } from "next";
 import { db } from "@/db";
 import { superBowlSquares } from "@/db/schema";
 import { getBoard } from "@/lib/squares-server";
-import { boardTitle, parseSplit, payouts } from "@/lib/squares";
+import {
+  EMPTY_SQUARE_RULES,
+  boardResults,
+  boardTitle,
+  collectedPot,
+  formatCents,
+  parseNumbers,
+  parsePeriodScores,
+  parseSplit,
+  payouts,
+} from "@/lib/squares";
 import { and, eq } from "drizzle-orm";
 import { getGroupContext } from "@/lib/group";
 import { notFound } from "next/navigation";
@@ -41,11 +51,9 @@ export default async function SquaresPage({
   if (!ctx || !ctx.settings.squaresEnabled) notFound();
   const groupId = ctx.group.id;
 
-  const board = await getBoard(groupId, gameId);
+  const board = await getBoard(groupId, gameId, { withScores: true });
   if (!board) notFound();
   const { config, locked, kickoffMs } = board;
-  const pot = config.pricePerSquare * 100;
-  const prizes = payouts(parseSplit(config.payoutSplit), pot);
   const kickoffLabel =
     kickoffMs != null
       ? new Date(kickoffMs).toLocaleString("en-US", {
@@ -75,6 +83,32 @@ export default async function SquaresPage({
   // Check if board is full
   const filledCount = squares.filter((s) => s.userId).length;
   const isBoardFull = filledCount >= 100;
+  // Prizes are paid from what's been collected, so they grow as squares fill.
+  const split = parseSplit(config.payoutSplit);
+  const pot = collectedPot(filledCount, config.pricePerSquare);
+  const prizes = payouts(split, pot);
+  const fullPrizes = payouts(split, config.pricePerSquare * 100);
+
+  const owners = new Map(
+    squares.filter((s) => s.userId).map((s) => [`${s.row},${s.col}`, s.userId!])
+  );
+  const results = boardResults({
+    split,
+    potDollars: pot,
+    rule: config.emptySquareRule,
+    homeNumbers: parseNumbers(config.homeNumbers),
+    awayNumbers: parseNumbers(config.awayNumbers),
+    scores: parsePeriodScores(config.periodScores),
+    owners,
+  });
+  const nameOf = (userId: string) => {
+    const u = userMap[userId];
+    return u?.name || u?.email?.split("@")[0] || "Member";
+  };
+  const anyScored = results.periods.some((p) => p.outcome !== "pending");
+  const winningSquares = results.periods
+    .filter((p) => p.square)
+    .map((p) => ({ ...p.square!, period: p.period }));
 
   return (
     <main className="max-w-7xl mx-auto p-6">
@@ -102,19 +136,101 @@ export default async function SquaresPage({
               : "Claiming closes when the admin locks the board"}
           </li>
           <li>
-            • After all squares are filled, random numbers (0-9) will be assigned
-            to each row and column
+            • Once claiming closes, random numbers (0-9) are assigned to each
+            row and column, whether or not every square is taken
           </li>
           <li>
             • A square wins when its numbers match the last digit of each
             team&apos;s score at: {prizes.map((p) => PERIOD_MOMENT[p.period]).join(", ")}
           </li>
           <li>
-            • Prize pool (${pot} when full):{" "}
+            • Prizes come from what&apos;s collected: ${config.pricePerSquare} × {filledCount}{" "}
+            {filledCount === 1 ? "square" : "squares"} = ${pot} so far.{" "}
             {prizes.map((p) => `${p.period} ${p.percent}% ($${p.amount})`).join(" · ")}
+            {!isBoardFull &&
+              ` (if the board fills: ${fullPrizes.map((p) => `$${p.amount}`).join(" · ")})`}
           </li>
+          <li>• {EMPTY_SQUARE_RULES[config.emptySquareRule].rule}</li>
         </ul>
       </Card>
+
+      {(anyScored || locked) && (
+        <Card className="mb-6">
+          <h2 className="font-semibold mb-3 text-text">Winners</h2>
+          {!results.drawn ? (
+            <p className="text-sm text-text-muted">
+              Winners are picked once the numbers are drawn.
+            </p>
+          ) : (
+            <>
+              <ul className="grid gap-2 text-sm">
+                {results.periods.map((p) => (
+                  <li
+                    key={p.period}
+                    className="flex flex-wrap items-baseline justify-between gap-x-4 gap-y-1"
+                  >
+                    <span className="text-text">
+                      <span className="font-semibold">{p.period}</span>
+                      {p.score && (
+                        <span className="text-text-muted">
+                          {" "}
+                          · {config.awayTeam} {p.score.away}, {config.homeTeam} {p.score.home}
+                        </span>
+                      )}
+                    </span>
+                    <span className="text-text">
+                      {p.outcome === "pending" && (
+                        <span className="text-text-muted">
+                          {formatCents(p.baseCents + p.rolledInCents)} · waiting for the score
+                        </span>
+                      )}
+                      {p.outcome === "won" && (
+                        <>
+                          <span className="font-semibold">{nameOf(p.ownerId!)}</span> wins{" "}
+                          {formatCents(p.baseCents + p.rolledInCents)}
+                          {p.rolledInCents > 0 && (
+                            <span className="text-text-muted">
+                              {" "}
+                              (incl. {formatCents(p.rolledInCents)} rolled over)
+                            </span>
+                          )}
+                        </>
+                      )}
+                      {p.outcome === "rolled" && (
+                        <span className="text-text-muted">
+                          Empty square · {formatCents(p.baseCents + p.rolledInCents)} rolls to{" "}
+                          {p.rolledTo}
+                        </span>
+                      )}
+                      {p.outcome === "shared" && (
+                        <span className="text-text-muted">
+                          Empty square · {formatCents(p.baseCents + p.rolledInCents)} shared by
+                          everyone with squares
+                        </span>
+                      )}
+                    </span>
+                  </li>
+                ))}
+              </ul>
+              {results.winningsCents.size > 0 && (
+                <div className="mt-4 border-t border-border pt-3">
+                  <h3 className="text-sm font-semibold text-text mb-1">Payouts so far</h3>
+                  <ul className="grid gap-1 text-sm sm:grid-cols-2">
+                    {[...results.winningsCents.entries()]
+                      .sort((a, b) => b[1] - a[1])
+                      .map(([userId, cents]) => (
+                        <li key={userId} className="flex justify-between gap-3 text-text">
+                          <span className="truncate">{nameOf(userId)}</span>
+                          <span className="font-semibold">{formatCents(cents)}</span>
+                        </li>
+                      ))}
+                  </ul>
+                </div>
+              )}
+            </>
+          )}
+        </Card>
+      )}
 
       <SquaresGrid
         squares={squares}
@@ -123,10 +239,11 @@ export default async function SquaresPage({
         gameId={gameId}
         isBoardFull={isBoardFull}
         locked={locked}
+        winningSquares={winningSquares}
       />
 
       <div className="mt-6 text-sm text-text-muted">
-        <p>Total pot: ${pot}</p>
+        <p>Pot so far: ${pot}</p>
         <p>
           Claimed squares: {squares.filter((s) => s.userId).length} / 100
         </p>

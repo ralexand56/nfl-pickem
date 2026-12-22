@@ -20,6 +20,7 @@ export default function SquaresGrid({
   gameId,
   isBoardFull,
   locked,
+  winningSquares = [],
 }: {
   squares: SelectSuperBowlSquare[];
   config: SelectSuperBowlSquaresConfig;
@@ -28,6 +29,8 @@ export default function SquaresGrid({
   isBoardFull: boolean;
   // Locked by an admin, or past kickoff on a board that locks itself.
   locked: boolean;
+  // Squares that won a period, highlighted on the grid.
+  winningSquares?: { row: number; col: number; period: string }[];
 }) {
   const { data: session } = useSession();
   const router = useRouter();
@@ -136,6 +139,9 @@ export default function SquaresGrid({
               const owner = square?.userId ? userMap[square.userId] : null;
               const isOwned = !!owner;
               const isMine = square?.userId === session?.user?.id;
+              const wonPeriods = winningSquares
+                .filter((w) => w.row === row && w.col === col)
+                .map((w) => w.period);
 
               return (
                 <button
@@ -153,10 +159,13 @@ export default function SquaresGrid({
                       : isOwned
                       ? "bg-surface-muted cursor-not-allowed"
                       : "bg-surface hover:bg-brand-50 cursor-pointer"
-                  } ${pending ? "opacity-50" : ""} ${
+                  } ${wonPeriods.length > 0 ? "ring-2 ring-inset ring-success font-semibold" : ""} ${pending ? "opacity-50" : ""} ${
                     col < 9 ? "border-r border-border" : ""
                   } ${row < 9 ? "border-b border-border" : ""}`}
                   title={
+                    wonPeriods.length > 0
+                      ? `Won ${wonPeriods.join(", ")}${owner ? ` · ${owner.name || owner.email}` : " · empty square"}`
+                      :
                     isMine
                       ? "Click to unclaim"
                       : owner
@@ -192,8 +201,8 @@ export default function SquaresGrid({
         </div>
       ) : !locked ? (
         <div className="mt-4 p-3 bg-warning-muted rounded-control text-sm text-text">
-          <strong>Note:</strong> Numbers will be randomly assigned after all
-          squares are filled.
+          <strong>Note:</strong> Numbers are drawn once claiming closes, even if
+          some squares are still empty.
         </div>
       ) : null}
     </div>

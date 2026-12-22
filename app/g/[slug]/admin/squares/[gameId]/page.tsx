@@ -13,7 +13,7 @@ export default async function GameAdminPage({
 }) {
   const { slug, gameId } = await params;
   const { group } = await requireGroupAdmin(slug).catch(() => notFound());
-  const board = await getBoard(group.id, gameId);
+  const board = await getBoard(group.id, gameId, { withScores: true });
   if (!board) notFound();
   const { config } = board;
 

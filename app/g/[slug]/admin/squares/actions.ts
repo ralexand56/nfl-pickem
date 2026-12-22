@@ -5,12 +5,13 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { games, superBowlSquaresConfig } from "@/db/schema";
 import { requireGroupAdmin } from "@/lib/group";
-import { boardIdFrom, validSplit } from "@/lib/squares";
+import { boardIdFrom, isEmptySquareRule, validSplit, type EmptySquareRule } from "@/lib/squares";
 
 export type NewBoard = {
   name: string;
   pricePerSquare: number;
   payoutSplit: number[];
+  emptySquareRule: EmptySquareRule;
 } & (
   | { kind: "schedule"; nflGameId: string; lockAtKickoff: boolean }
   | { kind: "custom"; awayTeam: string; homeTeam: string; season: number }
@@ -26,6 +27,8 @@ export async function createGameAction(slug: string, input: NewBoard): Promise<s
   if (!validSplit(input.payoutSplit)) {
     throw new Error("Payouts must be whole percentages that add up to 100, with something for the final");
   }
+
+  if (!isEmptySquareRule(input.emptySquareRule)) throw new Error("Choose what happens to an empty winning square");
 
   let teams: { awayTeam: string; homeTeam: string; season: number };
   let nflGameId: string | null = null;
@@ -75,6 +78,7 @@ export async function createGameAction(slug: string, input: NewBoard): Promise<s
     nflGameId,
     lockAtKickoff,
     payoutSplit: input.payoutSplit,
+    emptySquareRule: input.emptySquareRule,
     pricePerSquare: input.pricePerSquare,
     isLocked: false,
     homeNumbers: null,
