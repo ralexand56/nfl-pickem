@@ -3,6 +3,7 @@ import { requireGroupAdmin } from "@/lib/group";
 import { getBoard } from "@/lib/squares-server";
 import { boardTitle } from "@/lib/squares";
 import GameAdmin from "./game-admin";
+import ShareCard from "./share-card";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,10 @@ export default async function GameAdminPage({
             {config.awayTeam} @ {config.homeTeam}
           </p>
         )}
+      </div>
+
+      <div className="mb-6">
+        <ShareCard boardPath={`/g/${slug}/squares/${gameId}`} inviteToken={group.inviteToken} />
       </div>
 
       <GameAdmin
