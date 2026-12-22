@@ -3,6 +3,8 @@
 // Form pieces shared by "create a board" and a board's own admin page.
 import { useState } from "react";
 import {
+  EMPTY_SQUARE_RULES,
+  type EmptySquareRule,
   PAYOUT_PERIODS,
   PAYOUT_PRESETS,
   presetFor,
@@ -12,6 +14,37 @@ import {
 
 export const inputClass =
   "w-full rounded-control border border-border bg-surface px-3 py-2 text-text disabled:opacity-60";
+
+export function EmptySquareField({
+  value,
+  onChange,
+}: {
+  value: EmptySquareRule;
+  onChange: (v: EmptySquareRule) => void;
+}) {
+  return (
+    <fieldset className="space-y-2">
+      <legend className="block text-sm text-text-muted mb-1">
+        If nobody has the winning square
+      </legend>
+      {(Object.keys(EMPTY_SQUARE_RULES) as EmptySquareRule[]).map((key) => (
+        <label key={key} className="flex items-start gap-2 text-sm text-text cursor-pointer">
+          <input
+            type="radio"
+            name="empty-square-rule"
+            className="mt-1"
+            checked={value === key}
+            onChange={() => onChange(key)}
+          />
+          <span>
+            {EMPTY_SQUARE_RULES[key].label}
+            <span className="block text-text-muted">{EMPTY_SQUARE_RULES[key].rule}</span>
+          </span>
+        </label>
+      ))}
+    </fieldset>
+  );
+}
 
 export function PayoutFields({
   split,

@@ -56,9 +56,13 @@ export type EspnEvent = {
       homeAway: "home" | "away";
       score: string;
       team: { displayName: string };
+      // Points per period (4 quarters, then overtime), filled as they finish.
+      linescores?: Array<{ value?: number }>;
     }>;
   }>;
   status: {
+    // The period being played (or just finished).
+    period?: number;
     type: {
       name: string;
       completed: boolean;
@@ -73,7 +77,7 @@ type EspnScoreboardResponse = {
 export async function fetchWeekEvents(
   season: number,
   week: number,
-  opts?: { noStore?: boolean }
+  opts?: { noStore?: boolean; revalidate?: number }
 ): Promise<EspnEvent[]> {
   const { seasonType, week: espnWeek } = toEspnWeek(week);
   const url = `${BASE}?dates=${season}&seasontype=${seasonType}&week=${espnWeek}`;
@@ -84,7 +88,7 @@ export async function fetchWeekEvents(
   if (opts?.noStore) {
     init.cache = "no-store";
   } else {
-    init.next = { revalidate: 600 };
+    init.next = { revalidate: opts?.revalidate ?? 600 };
   }
 
   const res = await fetch(url, init);

@@ -4,7 +4,12 @@ import { and, asc, count, desc, eq, gt, isNotNull, ne } from "drizzle-orm";
 import { db } from "@/db";
 import { games, superBowlSquares, superBowlSquaresConfig } from "@/db/schema";
 import { requireGroupAdmin } from "@/lib/group";
-import { boardLocked, boardTitle, parseSplit, payouts } from "@/lib/squares";
+import {
+  boardLocked,
+  boardTitle,
+  parseSplit,
+  payouts,
+} from "@/lib/squares";
 import CreateGameForm from "./create-game-form";
 
 export const dynamic = "force-dynamic";
@@ -109,9 +114,11 @@ export default async function SquaresGamesAdminPage({
                       </p>
                       <p>
                         Payouts:{" "}
-                        {payouts(parseSplit(config.payoutSplit), config.pricePerSquare * 100)
-                          .map((p) => `${p.period} ${p.percent}%`)
+                        {payouts(parseSplit(config.payoutSplit), claimedCount * config.pricePerSquare)
+                          .map((p) => `${p.period} ${p.percent}% ($${p.amount})`)
                           .join(" · ")}
+                        {" · Empty winning square: "}
+                        {config.emptySquareRule === "split" ? "shared" : "rolls over"}
                       </p>
                       <p>
                         {config.lockAtKickoff && kickoff

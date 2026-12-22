@@ -4,9 +4,9 @@ import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { createGameAction } from "./actions";
 import { useGroup } from "@/components/GroupProvider";
-import { DEFAULT_SPLIT, validSplit } from "@/lib/squares";
+import { DEFAULT_SPLIT, validSplit, type EmptySquareRule } from "@/lib/squares";
 import { getWeekLabel } from "@/lib/weeks";
-import { PayoutFields, inputClass } from "./board-fields";
+import { EmptySquareField, PayoutFields, inputClass } from "./board-fields";
 
 export type ScheduleGame = {
   id: string;
@@ -43,6 +43,7 @@ export default function CreateGameForm({
   const [pricePerSquare, setPricePerSquare] = useState(5);
   const [lockAtKickoff, setLockAtKickoff] = useState(true);
   const [split, setSplit] = useState<number[]>(DEFAULT_SPLIT);
+  const [emptySquareRule, setEmptySquareRule] = useState<EmptySquareRule>("rollover");
   const [error, setError] = useState<string | null>(null);
 
   const chosen = scheduleGames.find((g) => g.id === nflGameId);
@@ -70,7 +71,7 @@ export default function CreateGameForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const common = { name, pricePerSquare, payoutSplit: split };
+    const common = { name, pricePerSquare, payoutSplit: split, emptySquareRule };
     startTransition(async () => {
       try {
         const boardId = await createGameAction(
@@ -258,6 +259,7 @@ export default function CreateGameForm({
       </fieldset>
 
       <PayoutFields split={split} onChange={setSplit} />
+      <EmptySquareField value={emptySquareRule} onChange={setEmptySquareRule} />
 
       <button
         type="submit"

@@ -317,6 +317,16 @@ export const superBowlSquaresConfig = pgTable(
     lockAtKickoff: boolean("lock_at_kickoff").notNull().default(false),
     // [Q1, halftime, Q3, final] percentages adding to 100; null = 20/20/20/40.
     payoutSplit: jsonb("payout_split").$type<number[]>(),
+    // When an unclaimed square wins: "rollover" or "split" (lib/squares.ts).
+    emptySquareRule: text("empty_square_rule")
+      .$type<"rollover" | "split">()
+      .notNull()
+      .default("rollover"),
+    // Cumulative score at the end of [Q1, halftime, Q3, final]; null entries
+    // until that period ends. Picks the winning squares.
+    periodScores: jsonb("period_scores").$type<({ away: number; home: number } | null)[]>(),
+    // Entered by an admin, so live scores don't overwrite them.
+    scoresManual: boolean("scores_manual").notNull().default(false),
   },
   (t) => [unique("squares_config_group_game_unique").on(t.groupId, t.gameId)],
 );
