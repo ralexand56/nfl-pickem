@@ -1,6 +1,8 @@
 import type { ReactNode } from "react";
 import type { Metadata } from "next";
+import { headers } from "next/headers";
 import { notFound, redirect } from "next/navigation";
+import { safeGroupPath } from "@/lib/return-path";
 import { GroupProvider } from "@/components/GroupProvider";
 import GroupNote from "@/components/GroupNote";
 import { getGroupContext, getViewerId, isSeasonActive } from "@/lib/group";
@@ -21,7 +23,10 @@ export default async function GroupLayout({
   const { slug } = await params;
 
   if (!(await getViewerId())) {
-    redirect(`/signin?callbackUrl=${encodeURIComponent(`/g/${slug}`)}`);
+    // Back to the exact page they opened (set by middleware.ts), e.g. a
+    // squares board, not just the group's home.
+    const requested = safeGroupPath(slug, (await headers()).get("x-request-path"));
+    redirect(`/signin?callbackUrl=${encodeURIComponent(requested ?? `/g/${slug}`)}`);
   }
   // Non-members get the same 404 as a group that doesn't exist, so group
   // slugs can't be probed.

@@ -8,6 +8,7 @@ import Card from "@/components/ui/Card";
 import Button from "@/components/ui/Button";
 import { joinGroupAction } from "./actions";
 import Link from "next/link";
+import { safeGroupPath } from "@/lib/return-path";
 
 export const dynamic = "force-dynamic";
 
@@ -21,10 +22,10 @@ export default async function JoinPage({
   searchParams,
 }: {
   params: Promise<{ token: string }>;
-  searchParams: Promise<{ agree?: string }>;
+  searchParams: Promise<{ agree?: string; next?: string }>;
 }) {
   const { token } = await params;
-  const { agree } = await searchParams;
+  const { agree, next } = await searchParams;
 
   const [group] = await db
     .select({ id: groups.id, slug: groups.slug, name: groups.name })
@@ -45,8 +46,13 @@ export default async function JoinPage({
     );
   }
 
+  // An invite can open a page of the group after joining, e.g. a squares
+  // board ("/join/<token>?next=/g/<slug>/squares/<board>").
+  const after = safeGroupPath(group.slug, next);
+  const here = `/join/${token}${after ? `?next=${encodeURIComponent(after)}` : ""}`;
+
   const viewerId = await getViewerId();
-  if (!viewerId) redirect(`/signin?callbackUrl=/join/${token}`);
+  if (!viewerId) redirect(`/signin?callbackUrl=${encodeURIComponent(here)}`);
 
   const [already] = await db
     .select({ userId: groupMembers.userId })
@@ -54,7 +60,7 @@ export default async function JoinPage({
     .where(
       and(eq(groupMembers.groupId, group.id), eq(groupMembers.userId, viewerId))
     );
-  if (already) redirect(`/g/${group.slug}`);
+  if (already) redirect(after ?? `/g/${group.slug}`);
 
   const [{ members }] = await db
     .select({ members: count() })
@@ -71,6 +77,7 @@ export default async function JoinPage({
           Pick&apos;em Club
         </p>
         <form action={joinGroupAction.bind(null, token)} className="space-y-4 text-left">
+          {after && <input type="hidden" name="next" value={after} />}
           <label className="flex items-start gap-2 text-sm text-text cursor-pointer">
             <input type="checkbox" name="agree" className="mt-1" required />
             <span>
