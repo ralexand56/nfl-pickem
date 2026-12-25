@@ -1,0 +1,29 @@
+{
+  "project_info": {
+    "project_number": "408636082868",
+    "project_id": "pickem-club-f9994",
+    "storage_bucket": "pickem-club-f9994.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:408636082868:android:955387a1a30afe6d7d25e1",
+        "android_client_info": {
+          "package_name": "com.thepickemclub.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyAHnpVxDweDhvKirbhftJfuzO1I0fuOcbs"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}
