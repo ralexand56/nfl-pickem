@@ -44,10 +44,11 @@ project ID).
 3. Sign in with Apple, private relay: in Apple Developer > Services > Sign in
    with Apple for Email Communication, register the EMAIL_FROM address/domain
    so reminders reach "Hide My Email" addresses.
-4. Firebase (Android push): create a project, add the Android app
-   `com.thepickemclub.app`, download `google-services.json` into `mobile/`,
-   set `"android.googleServicesFile": "./google-services.json"` in app.json,
-   and upload the FCM V1 service account key with `eas credentials`.
+4. Firebase (Android push): the Firebase project is `pickem-club-f9994`, and
+   its `google-services.json` is already in `mobile/` and set in app.json.
+   Still to do: upload the FCM V1 service account key (Firebase > Project
+   settings > Service accounts > Generate new private key) to Expo, either on
+   expo.dev under Credentials > Android or with `eas credentials`.
 5. Vercel environment variables (production):
    - `APPLE_TEAM_ID`: Apple Developer Team ID (for
      /.well-known/apple-app-site-association).

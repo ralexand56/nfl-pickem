@@ -22,6 +22,7 @@
     },
     "android": {
       "package": "com.thepickemclub.app",
+      "googleServicesFile": "./google-services.json",
       "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#1d1c1a",
