@@ -19,6 +19,11 @@ export const authOptions = {
     Google({
       clientId: process.env.GOOGLE_CLIENT_ID!,
       clientSecret: process.env.GOOGLE_CLIENT_SECRET!,
+      // Google verifies emails, so someone who first signed in by email
+      // link or with Apple (from the phone app) can use Google later and
+      // land in the same account, not "use the same account you used
+      // before".
+      allowDangerousEmailAccountLinking: true,
     }),
     Email({
       server: process.env.EMAIL_SERVER,

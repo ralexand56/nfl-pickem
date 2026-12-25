@@ -1,6 +1,6 @@
 "use server";
-
 import { revalidatePath } from "next/cache";
+import { setNewJoinCode } from "@/lib/join-code";
 import { and, count, eq } from "drizzle-orm";
 import { db } from "@/db";
 import { groupMembers, groups, type GroupRole } from "@/db/schema";
@@ -39,6 +39,8 @@ export async function resetInviteAction(slug: string): Promise<string> {
     .update(groups)
     .set({ inviteToken: token })
     .where(eq(groups.id, group.id));
+  // The code is as good as the link, so it changes with it.
+  await setNewJoinCode(group.id);
   revalidatePath(`/g/${slug}/admin`);
   return token;
 }

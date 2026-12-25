@@ -9,6 +9,7 @@ import Button from "@/components/ui/Button";
 import { joinGroupAction } from "./actions";
 import Link from "next/link";
 import { safeGroupPath } from "@/lib/return-path";
+import { isInApp } from "@/lib/in-app";
 
 export const dynamic = "force-dynamic";
 
@@ -26,6 +27,7 @@ export default async function JoinPage({
 }) {
   const { token } = await params;
   const { agree, next } = await searchParams;
+  const inApp = await isInApp();
 
   const [group] = await db
     .select({ id: groups.id, slug: groups.slug, name: groups.name })
@@ -102,7 +104,7 @@ export default async function JoinPage({
           The Pick’em Club runs private NFL pick’em groups for family and
           friends: weekly picks, automatic scoring and a live leaderboard.
         </p>
-        <p>
+        {!inApp && <p>
           Want one for your office or friends?{" "}
           <Link
             href="/start?utm_source=invite_page&utm_medium=in_app"
@@ -110,7 +112,7 @@ export default async function JoinPage({
           >
             Start your own group
           </Link>
-        </p>
+        </p>}
       </div>
     </main>
   );

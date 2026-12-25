@@ -25,6 +25,7 @@ import { getPickStatus, pickStatusSummary } from "@/lib/pick-status";
 import { kickoffLabel } from "@/lib/pick-sheets";
 import { getWeekLabel } from "@/lib/weeks";
 import { sendPickReminder, sendUnfinishedDigest } from "@/lib/email";
+import { sendPush } from "@/lib/push";
 import { reminderOneClickUrl, reminderStopUrl } from "@/lib/reminder-links";
 
 // Called about every 15 minutes on game days by a GitHub Actions schedule
@@ -151,19 +152,36 @@ export async function GET(req: Request) {
 
           const status = getPickStatus({ games: gs, pickedGameIds, hasTiebreaker, settings, nowMs: now });
           const deadline = kickoffLabel(new Date(lockAt));
+          const path = `/g/${group.slug}/week/${season}/${week}`;
           try {
-            await sendPickReminder({
-              to: m.email,
-              groupName: group.name,
-              weekLabel: getWeekLabel(week),
-              summary: pickStatusSummary(status),
-              deadline: `${deadline.day}, ${deadline.time}`,
-              path: `/g/${group.slug}/week/${season}/${week}`,
-              automatic: {
-                stopUrl: reminderStopUrl(group.id, m.id),
-                oneClickUrl: reminderOneClickUrl(group.id, m.id),
-              },
-            });
+            // Email, plus a push to any phone they use the app on. Either
+            // one getting through counts as reminded.
+            const [emailed, pushed] = await Promise.all([
+              sendPickReminder({
+                to: m.email,
+                groupName: group.name,
+                weekLabel: getWeekLabel(week),
+                summary: pickStatusSummary(status),
+                deadline: `${deadline.day}, ${deadline.time}`,
+                path,
+                automatic: {
+                  stopUrl: reminderStopUrl(group.id, m.id),
+                  oneClickUrl: reminderOneClickUrl(group.id, m.id),
+                },
+              }).then(
+                () => true,
+                (error) => {
+                  console.error("Automatic pick reminder email failed:", m.id, error);
+                  return false;
+                }
+              ),
+              sendPush([m.id], {
+                title: `${getWeekLabel(week)} picks lock soon`,
+                body: `${group.name}: ${pickStatusSummary(status)}. Locks ${deadline.day}, ${deadline.time}.`,
+                path,
+              }),
+            ]);
+            if (!emailed && pushed.size === 0) throw new Error("Neither email nor push went out");
             sent++;
             // Shows as "reminded recently" in the admin's Remind panel.
             const sentAt = new Date();
@@ -252,17 +270,36 @@ async function sendDigests({
     if (claimed.length === 0) continue;
 
     const deadline = kickoffLabel(new Date(lockAt));
+    const path = `/g/${group.slug}/week/${season}/${week}`;
+    const n = unfinished.length;
     try {
-      await sendUnfinishedDigest({
-        to: admin.email!,
-        groupName: group.name,
-        weekLabel: getWeekLabel(week),
-        deadline: `${deadline.day}, ${deadline.time}`,
-        members: unfinished,
-        remindersOn: settings.autoRemindersEnabled,
-        path: `/g/${group.slug}/week/${season}/${week}`,
-        settingsPath: `/g/${group.slug}/admin`,
-      });
+      const [emailed, pushed] = await Promise.all([
+        sendUnfinishedDigest({
+          to: admin.email!,
+          groupName: group.name,
+          weekLabel: getWeekLabel(week),
+          deadline: `${deadline.day}, ${deadline.time}`,
+          members: unfinished,
+          remindersOn: settings.autoRemindersEnabled,
+          path,
+          settingsPath: `/g/${group.slug}/admin`,
+        }).then(
+          () => true,
+          (error) => {
+            console.error("Unfinished-picks email to admin failed:", admin.id, error);
+            return false;
+          }
+        ),
+        sendPush([admin.id], {
+          title: `${n} ${n === 1 ? "member hasn't" : "members haven't"} finished`,
+          body: `${group.name}, ${getWeekLabel(week)}: ${unfinished
+            .slice(0, 5)
+            .map((u) => u.name)
+            .join(", ")}${n > 5 ? ` and ${n - 5} more` : ""}. Picks lock ${deadline.time}.`,
+          path,
+        }),
+      ]);
+      if (!emailed && pushed.size === 0) throw new Error("Neither email nor push went out");
       sent++;
     } catch (error) {
       failed++;

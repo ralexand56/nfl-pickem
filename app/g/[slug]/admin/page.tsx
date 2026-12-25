@@ -7,6 +7,7 @@ import { requireGroupAdmin } from "@/lib/group";
 import { getCurrentNfl } from "@/lib/server";
 import Card from "@/components/ui/Card";
 import AdminPanel from "./admin-panel";
+import { ensureJoinCode } from "@/lib/join-code";
 
 export const dynamic = "force-dynamic";
 
@@ -69,6 +70,7 @@ export default async function GroupAdminPage({
         name={ctx.group.name}
         settings={ctx.settings}
         inviteToken={ctx.group.inviteToken}
+        joinCode={await ensureJoinCode(ctx.group.id, ctx.group.joinCode)}
         members={members}
         seasons={seasons}
         currentSeason={currentSeason}

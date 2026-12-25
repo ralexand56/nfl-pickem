@@ -7,6 +7,7 @@ import React, { useEffect } from "react";
 import Button from "@/components/ui/Button";
 import LogoMark from "@/components/Logo";
 import type { GroupRole } from "@/db/schema";
+import { forgetPushToken, postToApp, type AppTab } from "@/lib/app-bridge";
 
 type User = {
   name?: string | null;
@@ -21,7 +22,9 @@ export type NavGroup = {
   squaresEnabled: boolean;
 };
 
-export default function Nav({ groups }: { groups: NavGroup[] }) {
+// inApp: shown inside the phone app (mobile/), which draws these page links
+// as its own tab bar instead.
+export default function Nav({ groups, inApp = false }: { groups: NavGroup[]; inApp?: boolean }) {
   const { data: session, status } = useSession();
   const pathname = usePathname();
   const router = useRouter();
@@ -62,7 +65,30 @@ export default function Nav({ groups }: { groups: NavGroup[] }) {
       ? `${base}/week/${currentSeason}/${currentWeek}`
       : null;
 
-  const links = base && (
+  // Tell the app which tabs to show for this group.
+  const tabsKey = JSON.stringify([base, weekPath, group?.squaresEnabled, group?.role]);
+  useEffect(() => {
+    if (!inApp) return;
+    const tabs: AppTab[] = [];
+    if (base) {
+      tabs.push({ key: "weeks", label: "Weeks", href: base });
+      if (weekPath) {
+        tabs.push({ key: "picks", label: "My Picks", href: weekPath });
+        tabs.push({ key: "leaderboard", label: "Leaderboard", href: `${weekPath}/leaderboard` });
+      }
+      if (group?.squaresEnabled) tabs.push({ key: "squares", label: "Squares", href: `${base}/squares` });
+      if (group?.role === "admin") tabs.push({ key: "admin", label: "Admin", href: `${base}/admin` });
+    }
+    postToApp({ type: "tabs", tabs });
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [inApp, tabsKey]);
+
+  async function handleSignOut() {
+    if (inApp) await forgetPushToken();
+    await signOut({ callbackUrl: inApp ? "/app" : "/" });
+  }
+
+  const links = base && !inApp && (
     <>
       <Link href={base} className="hover:underline">
         Weeks
@@ -134,7 +160,7 @@ export default function Nav({ groups }: { groups: NavGroup[] }) {
           {status === "loading" && (
             <span className="text-sm text-text-muted">…</span>
           )}
-          {status !== "loading" && !user && (
+          {status !== "loading" && !user && pathname !== "/signin" && (
             <Button size="sm" onClick={() => signIn(undefined, { callbackUrl: pathname })}>
               Sign in
             </Button>
@@ -153,7 +179,10 @@ export default function Nav({ groups }: { groups: NavGroup[] }) {
                   className="rounded-full border border-border"
                 />
               )}
-              <Button size="sm" onClick={() => signOut({ callbackUrl: "/" })}>
+              <Link href="/account" className="text-sm text-text-muted hover:underline">
+                Account
+              </Link>
+              <Button size="sm" onClick={handleSignOut}>
                 Sign out
               </Button>
             </>

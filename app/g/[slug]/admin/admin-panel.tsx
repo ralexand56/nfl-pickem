@@ -6,6 +6,7 @@ import Button from "@/components/ui/Button";
 import Input from "@/components/ui/Input";
 import Badge from "@/components/ui/Badge";
 import { useToast } from "@/components/Toast";
+import { useAppPlatform } from "@/lib/app-bridge";
 import { useGroup } from "@/components/GroupProvider";
 import type { GroupRole } from "@/db/schema";
 import {
@@ -39,6 +40,7 @@ export default function AdminPanel({
   name,
   settings,
   inviteToken,
+  joinCode,
   members,
   seasons,
   currentSeason,
@@ -52,6 +54,7 @@ export default function AdminPanel({
   name: string;
   settings: GroupSettings;
   inviteToken: string;
+  joinCode: string;
   members: Member[];
   seasons: Season[];
   currentSeason: number;
@@ -71,7 +74,7 @@ export default function AdminPanel({
         hasSubscription={hasSubscription}
         renewsAt={renewsAt}
       />
-      <InviteCard inviteToken={inviteToken} />
+      <InviteCard inviteToken={inviteToken} joinCode={joinCode} />
       <MembersCard members={members} viewerId={viewerId} />
       <SettingsCard name={name} settings={settings} />
       <YourEmailsCard unfinishedDigestOn={unfinishedDigestOn} />
@@ -115,6 +118,9 @@ function SeasonCard({
 }) {
   const { slug } = useGroup();
   const toast = useToast();
+  // Store rules: no buying inside the phone app. Renewing happens on the
+  // website; turning automatic renewal off still works here.
+  const inApp = useAppPlatform() !== null;
   const [redirecting, setRedirecting] = useState(false);
   const [renewAuto, setRenewAuto] = useState(false);
   const { pending, run } = useAction();
@@ -176,6 +182,8 @@ function SeasonCard({
         </div>
         {active ? (
           <Badge tone="success">Active</Badge>
+        ) : inApp ? (
+          <Badge tone="warning">Not active</Badge>
         ) : (
           <Button variant="primary" onClick={renew} disabled={redirecting}>
             {redirecting ? "Opening checkout…" : `Renew for ${currentSeason} · $10`}
@@ -183,7 +191,13 @@ function SeasonCard({
         )}
       </div>
 
-      {!active && (
+      {!active && inApp && (
+        <p className="mt-3 text-sm text-text-muted">
+          Renewing isn&apos;t available in the app.
+        </p>
+      )}
+
+      {!active && !inApp && (
         <div className="mt-3">
           <AutoRenewCheckbox checked={renewAuto} onChange={setRenewAuto} />
         </div>
@@ -196,7 +210,7 @@ function SeasonCard({
               ? `Automatic renewal is on: $10 on ${renewDate ?? "August 15"} for next season.`
               : `Automatic renewal is off. Nothing will be charged${renewDate ? ` on ${renewDate}` : ""}.`}
           </p>
-          <Button
+          {(autoRenew || !inApp) && <Button
             size="sm"
             disabled={pending}
             onClick={() =>
@@ -207,14 +221,14 @@ function SeasonCard({
             }
           >
             {autoRenew ? "Turn off" : "Turn back on"}
-          </Button>
+          </Button>}
         </div>
       )}
     </Card>
   );
 }
 
-function InviteCard({ inviteToken }: { inviteToken: string }) {
+function InviteCard({ inviteToken, joinCode }: { inviteToken: string; joinCode: string }) {
   const { slug } = useGroup();
   const toast = useToast();
   const { pending, run } = useAction();
@@ -228,7 +242,7 @@ function InviteCard({ inviteToken }: { inviteToken: string }) {
       <h2 className="font-semibold text-text mb-1">Invite link</h2>
       <p className="text-sm text-text-muted mb-3">
         Anyone with this link can join after signing in. Share it in your group
-        chat. Reset it to stop the old link from working.
+        chat. Reset it to stop the old link (and code) from working.
       </p>
       <div className="flex gap-2">
         <Input readOnly value={url} className="flex-1 text-sm" aria-label="Invite link" />
@@ -255,6 +269,11 @@ function InviteCard({ inviteToken }: { inviteToken: string }) {
           Reset
         </Button>
       </div>
+      <p className="text-sm text-text-muted mt-3">
+        Or give people the group code{" "}
+        <span className="font-mono font-semibold text-text tracking-widest">{joinCode}</span>.
+        They can enter it in the Pick&rsquo;em Club app.
+      </p>
     </Card>
   );
 }

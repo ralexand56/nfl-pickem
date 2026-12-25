@@ -7,6 +7,8 @@ import { getUserGroups, getViewerId } from "@/lib/group";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import SiteFooter from "@/components/SiteFooter";
+import AppBridge from "@/components/AppBridge";
+import { getAppPlatform } from "@/lib/in-app";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -63,14 +65,15 @@ export default async function RootLayout({
 }) {
   const viewerId = await getViewerId();
   const groups = viewerId ? await getUserGroups(viewerId) : [];
+  const inApp = (await getAppPlatform()) !== null;
 
   return (
     <html lang="en" className={`${geistSans.variable} ${geistMono.variable} ${outfit.variable}`}>
       <body className="font-sans min-h-screen">
         <SessionProvider>
-          <Nav groups={groups} />
+          <Nav groups={groups} inApp={inApp} />
           <main>{children}</main>
-          <SiteFooter signedIn={!!viewerId} />
+          {inApp ? <AppBridge signedIn={!!viewerId} /> : <SiteFooter signedIn={!!viewerId} />}
           <SiteAnalytics />
         </SessionProvider>
       </body>

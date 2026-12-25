@@ -8,6 +8,7 @@ import PromoVideo from "@/components/PromoVideo";
 import type { Metadata } from "next";
 import { getUserGroups, getViewerId } from "@/lib/group";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
+import { isInApp } from "@/lib/in-app";
 
 export const metadata: Metadata = {
   alternates: { canonical: "/" },
@@ -72,6 +73,8 @@ export default async function Home({
 }: {
   searchParams: Promise<Record<string, string | string[] | undefined>>;
 }) {
+  // The phone app has its own start page, without the sales pitch.
+  if (await isInApp()) redirect("/app");
   // Members go straight to their group, unless they asked for this page
   // (the footer's "About" link adds ?home).
   const viewerId = await getViewerId();
