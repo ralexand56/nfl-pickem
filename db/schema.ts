@@ -351,3 +351,35 @@ export type InsertSuperBowlSquaresConfig =
   typeof superBowlSquaresConfig.$inferInsert;
 export type SelectSuperBowlSquaresConfig =
   typeof superBowlSquaresConfig.$inferSelect;
+
+// --- Phone app (mobile/, migration 0017) ---
+
+// Expo push tokens, one per device that allowed notifications. A token
+// belongs to whoever last signed in on that device.
+export const pushTokens = pgTable(
+  "push_tokens",
+  {
+    token: text("token").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    platform: text("platform").$type<"ios" | "android">().notNull(),
+    createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+    updatedAt: timestamp("updated_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("push_tokens_user_idx").on(t.userId)]
+);
+
+// One-time codes that carry a sign-in (Google in the system browser, or Sign
+// in with Apple) into the app's web view. Stores hashes only; redeemed once,
+// with the verifier whose hash is `challenge` (see lib/mobile-auth.ts).
+export const mobileLoginCodes = pgTable("mobile_login_codes", {
+  codeHash: text("code_hash").primaryKey(),
+  userId: uuid("user_id")
+    .notNull()
+    .references(() => users.id, { onDelete: "cascade" }),
+  challenge: text("challenge").notNull(),
+  expiresAt: timestamp("expires_at", { withTimezone: true }).notNull(),
+  usedAt: timestamp("used_at", { withTimezone: true }),
+  createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
+});

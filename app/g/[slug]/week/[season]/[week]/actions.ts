@@ -6,6 +6,7 @@ import { games, groupMembers, picks, pickReminders, users, weeklyTiebreakers } f
 import { isSeasonActive, requireGroupAdmin } from "@/lib/group";
 import { gameStillOpen, tiebreakerGameKickoffMs } from "./admin-entry-rules";
 import { sendPickReminder } from "@/lib/email";
+import { sendPushEach } from "@/lib/push";
 import { pickDeadlineMs, tiebreakerDeadlineMs } from "@/lib/group-settings";
 import { kickoffLabel } from "@/lib/pick-sheets";
 import { getPickStatus, pickStatusSummary } from "@/lib/pick-status";
@@ -110,22 +111,38 @@ export async function sendPickRemindersAction(
   let sent = 0;
   for (let i = 0; i < queue.length; i += SEND_BATCH) {
     const batch = queue.slice(i, i + SEND_BATCH);
-    const results = await Promise.allSettled(
-      batch.map((r) =>
-        sendPickReminder({
-          to: r.email,
-          groupName: group.name,
-          weekLabel: getWeekLabel(week),
-          summary: r.summary,
-          deadline: r.deadline,
-          path: `/g/${group.slug}/week/${season}/${week}`,
-        })
-      )
+    const path = `/g/${group.slug}/week/${season}/${week}`;
+    const [results, pushed] = await Promise.all([
+      Promise.allSettled(
+        batch.map((r) =>
+          sendPickReminder({
+            to: r.email,
+            groupName: group.name,
+            weekLabel: getWeekLabel(week),
+            summary: r.summary,
+            deadline: r.deadline,
+            path,
+          })
+        )
+      ),
+      // And a push to any phone they use the app on.
+      sendPushEach(
+        batch.map((r) => ({
+          userId: r.id,
+          message: {
+            title: `Finish your ${getWeekLabel(week)} picks`,
+            body: `${group.name}: ${r.summary}. Next deadline ${r.deadline}.`,
+            path,
+          },
+        }))
+      ),
+    ]);
+    const delivered = batch.filter(
+      (r, n) => results[n].status === "fulfilled" || pushed.has(r.id)
     );
-    const delivered = batch.filter((_, n) => results[n].status === "fulfilled");
     for (const [n, result] of results.entries()) {
       if (result.status === "rejected") {
-        console.error("Pick reminder failed:", batch[n].id, result.reason);
+        console.error("Pick reminder email failed:", batch[n].id, result.reason);
       }
     }
     if (delivered.length > 0) {

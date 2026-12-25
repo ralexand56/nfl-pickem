@@ -15,6 +15,8 @@ const eslintConfig = [
     ignores: [
       // Separate Remotion project with its own dependencies.
       "video/**",
+      // Expo app (mobile/), built separately with its own dependencies.
+      "mobile/**",
       "node_modules/**",
       ".next/**",
       "out/**",
