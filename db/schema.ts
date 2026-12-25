@@ -38,6 +38,8 @@ export const groups = pgTable("groups", {
   slug: text("slug").notNull().unique(),
   name: text("name").notNull(),
   inviteToken: text("invite_token").notNull().unique(),
+  // Short code that works like the invite link (lib/join-code.ts, 0018).
+  joinCode: text("join_code").unique(),
   settings: jsonb("settings").notNull().default({}),
   // Never needs to pay for a season. Set only by migration (see 0007).
   compedForever: boolean("comped_forever").notNull().default(false),
@@ -383,3 +385,16 @@ export const mobileLoginCodes = pgTable("mobile_login_codes", {
   usedAt: timestamp("used_at", { withTimezone: true }),
   createdAt: timestamp("created_at", { withTimezone: true }).notNull().defaultNow(),
 });
+
+// Wrong join codes entered, to stop guessing (lib/join-code.ts, 0018).
+export const joinCodeAttempts = pgTable(
+  "join_code_attempts",
+  {
+    id: serial("id").primaryKey(),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    attemptedAt: timestamp("attempted_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [index("join_code_attempts_user_idx").on(t.userId, t.attemptedAt)]
+);

@@ -35,12 +35,31 @@
           "action": "VIEW",
           "autoVerify": true,
           "data": [
-            { "scheme": "https", "host": "thepickemclub.com", "path": "/app" },
-            { "scheme": "https", "host": "thepickemclub.com", "pathPrefix": "/g/" },
-            { "scheme": "https", "host": "thepickemclub.com", "pathPrefix": "/join/" },
-            { "scheme": "https", "host": "thepickemclub.com", "pathPrefix": "/api/auth/callback/email" }
+            {
+              "scheme": "https",
+              "host": "thepickemclub.com",
+              "path": "/app"
+            },
+            {
+              "scheme": "https",
+              "host": "thepickemclub.com",
+              "pathPrefix": "/g/"
+            },
+            {
+              "scheme": "https",
+              "host": "thepickemclub.com",
+              "pathPrefix": "/join/"
+            },
+            {
+              "scheme": "https",
+              "host": "thepickemclub.com",
+              "pathPrefix": "/api/auth/callback/email"
+            }
           ],
-          "category": ["BROWSABLE", "DEFAULT"]
+          "category": [
+            "BROWSABLE",
+            "DEFAULT"
+          ]
         }
       ]
     },
@@ -65,6 +84,12 @@
           "imageWidth": 160
         }
       ]
-    ]
+    ],
+    "extra": {
+      "eas": {
+        "projectId": "1c464ff6-b7f7-46aa-838e-115dc5712e3a"
+      }
+    },
+    "owner": "ralexand56"
   }
 }

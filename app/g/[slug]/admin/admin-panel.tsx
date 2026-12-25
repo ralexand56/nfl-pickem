@@ -40,6 +40,7 @@ export default function AdminPanel({
   name,
   settings,
   inviteToken,
+  joinCode,
   members,
   seasons,
   currentSeason,
@@ -53,6 +54,7 @@ export default function AdminPanel({
   name: string;
   settings: GroupSettings;
   inviteToken: string;
+  joinCode: string;
   members: Member[];
   seasons: Season[];
   currentSeason: number;
@@ -72,7 +74,7 @@ export default function AdminPanel({
         hasSubscription={hasSubscription}
         renewsAt={renewsAt}
       />
-      <InviteCard inviteToken={inviteToken} />
+      <InviteCard inviteToken={inviteToken} joinCode={joinCode} />
       <MembersCard members={members} viewerId={viewerId} />
       <SettingsCard name={name} settings={settings} />
       <YourEmailsCard unfinishedDigestOn={unfinishedDigestOn} />
@@ -226,7 +228,7 @@ function SeasonCard({
   );
 }
 
-function InviteCard({ inviteToken }: { inviteToken: string }) {
+function InviteCard({ inviteToken, joinCode }: { inviteToken: string; joinCode: string }) {
   const { slug } = useGroup();
   const toast = useToast();
   const { pending, run } = useAction();
@@ -240,7 +242,7 @@ function InviteCard({ inviteToken }: { inviteToken: string }) {
       <h2 className="font-semibold text-text mb-1">Invite link</h2>
       <p className="text-sm text-text-muted mb-3">
         Anyone with this link can join after signing in. Share it in your group
-        chat. Reset it to stop the old link from working.
+        chat. Reset it to stop the old link (and code) from working.
       </p>
       <div className="flex gap-2">
         <Input readOnly value={url} className="flex-1 text-sm" aria-label="Invite link" />
@@ -267,6 +269,11 @@ function InviteCard({ inviteToken }: { inviteToken: string }) {
           Reset
         </Button>
       </div>
+      <p className="text-sm text-text-muted mt-3">
+        Or give people the group code{" "}
+        <span className="font-mono font-semibold text-text tracking-widest">{joinCode}</span>.
+        They can enter it in the Pick&rsquo;em Club app.
+      </p>
     </Card>
   );
 }

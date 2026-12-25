@@ -24,8 +24,8 @@ export default async function AppHome() {
       <Card className="p-6 space-y-4">
         <h1 className="text-2xl font-bold text-text">You&apos;re not in a group yet</h1>
         <p className="text-text-muted">
-          Groups are invite-only. Open the invite link your group&apos;s admin sent you,
-          or paste it here.
+          Groups are invite-only. Enter the group code your admin gave you, or
+          paste their invite link.
         </p>
         <JoinLinkForm />
       </Card>
