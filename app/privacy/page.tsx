@@ -16,15 +16,18 @@ export default function PrivacyPolicy() {
           The Pick&apos;em Club, operated by Rico Alexander, is an invite-only
           app that lets family and friends run a private weekly NFL pick&apos;em.
           This page explains what information the app collects and how it&apos;s
-          used. Effective November 1, 2026.
+          used. Effective November 1, 2026; updated December 27, 2026.
         </p>
 
         <section>
           <h2 className="font-semibold text-text mb-1">Information we collect</h2>
           <p>
             When you sign in with Google, we receive your name, email address,
-            and profile picture from Google. If you sign in with an email link,
-            we store only your email address. We don&apos;t collect passwords.
+            and profile picture from Google. When you sign in with Apple, we
+            receive your name and email address from Apple; if you choose to hide
+            your email, Apple gives us a private relay address that forwards to
+            you. If you sign in with an email link, we store only your email
+            address. We don&apos;t collect passwords.
           </p>
         </section>
 
@@ -44,7 +47,8 @@ export default function PrivacyPolicy() {
           <p>
             Your name and picture are shown next to your weekly picks and on
             the leaderboard so other players can see who picked what. Your
-            email is used only to identify your account.
+            email is used to identify your account and to send pick reminders
+            and group emails.
           </p>
         </section>
 
@@ -63,9 +67,23 @@ export default function PrivacyPolicy() {
         </section>
 
         <section>
+          <h2 className="font-semibold text-text mb-1">Phone app and notifications</h2>
+          <p>
+            If you use the iPhone or Android app and allow notifications, we
+            store a push token for your device so we can send pick reminders.
+            Notifications are delivered through Expo&apos;s push service and
+            Apple or Google. You can turn them off at any time in your
+            phone&apos;s Settings, and the token is removed when you sign out
+            or delete your account. The app doesn&apos;t track your location
+            or your activity in other apps.
+          </p>
+        </section>
+        <section>
           <h2 className="font-semibold text-text mb-1">Sharing</h2>
           <p>
-            We don&apos;t sell or share your information with any third party.
+            We don&apos;t sell or share your information with any third party,
+            other than the services that run the app for us (hosting, email,
+            payments and push notifications), which use it only for that.
             Your picks, tiebreaker guesses, payment status, and profile info
             are visible only to the other members of the groups you join. Group
             admins can also see members&apos; email addresses.
@@ -75,7 +93,10 @@ export default function PrivacyPolicy() {
         <section>
           <h2 className="font-semibold text-text mb-1">Data deletion</h2>
           <p>
-            To have your account and data removed, contact the app owner at{" "}
+            You can delete your account yourself on the Account page, on the
+            website or in the app. This removes your account, your picks and
+            your device&apos;s push token. You can also ask the app owner to do
+            it at{" "}
             <a href="mailto:ralexand56@gmail.com" className="text-link hover:underline">
               ralexand56@gmail.com
             </a>
