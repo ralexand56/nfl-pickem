@@ -10,6 +10,7 @@ const LINKS: [string, string][] = [
   ["/super-bowl-squares", "Squares guide"],
   ["/terms", "Terms"],
   ["/privacy", "Privacy"],
+  ["/support", "Support"],
 ];
 
 export default function SiteFooter({ signedIn }: { signedIn: boolean }) {
