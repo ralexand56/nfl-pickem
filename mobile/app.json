@@ -9,7 +9,6 @@
     "userInterfaceStyle": "automatic",
     "ios": {
       "bundleIdentifier": "com.thepickemclub.app",
-      "buildNumber": "1",
       "supportsTablet": false,
       "usesAppleSignIn": true,
       "associatedDomains": [
@@ -23,7 +22,6 @@
     "android": {
       "package": "com.thepickemclub.app",
       "googleServicesFile": "./google-services.json",
-      "versionCode": 1,
       "adaptiveIcon": {
         "backgroundColor": "#1d1c1a",
         "foregroundImage": "./assets/android-icon-foreground.png",
