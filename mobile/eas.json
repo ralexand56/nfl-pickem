@@ -6,7 +6,9 @@
   "build": {
     "development": {
       "distribution": "internal",
-      "env": { "EXPO_PUBLIC_SITE_URL": "https://thepickemclub.com" }
+      "env": {
+        "EXPO_PUBLIC_SITE_URL": "https://thepickemclub.com"
+      }
     },
     "preview": {
       "distribution": "internal"
@@ -17,6 +19,9 @@
   },
   "submit": {
     "production": {
+      "ios": {
+        "ascAppId": "6852855942"
+      },
       "android": {
         "track": "internal",
         "releaseStatus": "completed"
