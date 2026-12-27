@@ -62,11 +62,26 @@ project ID).
 
 ## Release
 
-```sh
-npx eas-cli@latest build --platform all --profile production
-npx eas-cli@latest submit --platform ios
-npx eas-cli@latest submit --platform android
-```
+Test builds are automatic: when a change under `mobile/` merges into main,
+`.eas/workflows/test-builds.yml` builds both apps on Expo and sends iOS to
+TestFlight and Android to the Play internal testing track. Website changes
+don't need a new build, since the app loads the live site.
+
+Before the first automatic run (once):
+
+1. Build and submit once from this Mac so Expo creates and stores the signing
+   credentials and the App Store Connect app:
+   `npx eas-cli@latest build --platform all --profile production --auto-submit`.
+   Google needs the very first Android upload done by hand: create the app in
+   Play Console and upload that first .aab to internal testing.
+2. Play Console: make a Google service account with release access and upload
+   its JSON key on expo.dev (Credentials > Android > Google Service Account
+   Key), so Expo can submit later builds.
+3. expo.dev > pickem-club > Project settings > GitHub: connect
+   `ralexand56/nfl-pickem` with base directory `mobile`.
+
+Run it by hand any time: `npx eas-cli@latest workflow:run test-builds.yml`.
+Each run uses one iOS and one Android build from the Expo plan.
 
 App Review notes worth including: the app organizes private, invite-only
 groups; it never holds, moves or pays out money (squares prices and payouts

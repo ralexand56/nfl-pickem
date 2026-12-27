@@ -1,0 +1,43 @@
+# Builds both apps and sends them to testers whenever a change to the phone
+# app merges into main: iOS to TestFlight, Android to the Play internal
+# testing track. Website-only changes don't trigger it, since the app loads
+# the live site. Each run uses one iOS and one Android build from the Expo
+# plan. Run it by hand with: npx eas-cli@latest workflow:run test-builds.yml
+name: Test builds
+
+on:
+  push:
+    branches: ["main"]
+    paths:
+      - "mobile/**"
+      - "!mobile/**/*.md"
+
+jobs:
+  build_ios:
+    name: Build iOS
+    type: build
+    params:
+      platform: ios
+      profile: production
+
+  build_android:
+    name: Build Android
+    type: build
+    params:
+      platform: android
+      profile: production
+
+  testflight:
+    name: Send to TestFlight
+    needs: [build_ios]
+    type: testflight
+    params:
+      build_id: ${{ needs.build_ios.outputs.build_id }}
+
+  play_internal:
+    name: Send to Play internal testing
+    needs: [build_android]
+    type: submit
+    params:
+      build_id: ${{ needs.build_android.outputs.build_id }}
+      profile: production
