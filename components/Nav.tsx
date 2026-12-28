@@ -121,7 +121,7 @@ export default function Nav({ groups, inApp = false }: { groups: NavGroup[]; inA
       {/* Wraps instead of overflowing: brand, group and account share the top
           row; the page links drop to their own row until there's room
           (lg+) for everything on one line. */}
-      <nav className="max-w-6xl mx-auto px-4 py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
+      <nav className="max-w-6xl mx-auto pl-[max(1rem,env(safe-area-inset-left))] pr-[max(1rem,env(safe-area-inset-right))] py-3 flex flex-wrap items-center gap-x-4 gap-y-2">
         <Link
           href={base ?? "/"}
           className="font-display font-semibold text-xl text-text flex items-center gap-2 whitespace-nowrap shrink-0"
