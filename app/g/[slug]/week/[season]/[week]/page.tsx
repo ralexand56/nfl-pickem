@@ -12,6 +12,7 @@ import PicksClient from "./picks-client";
 import PaymentTracker from "@/components/PaymentTracker";
 import { getWeekPayments } from "@/lib/payments";
 import { getGroupContext } from "@/lib/group";
+import { isInApp } from "@/lib/in-app";
 import { notFound } from "next/navigation";
 import { getCurrentNfl } from "@/lib/server";
 import { getWeekStatus } from "@/lib/weeks";
@@ -186,7 +187,7 @@ export default async function WeekPage({
     return (
       <PicksClient
         paymentTracker={
-          ctx.settings.buyInEnabled && (
+          ctx.settings.buyInEnabled && !(await isInApp()) && (
             <PaymentTracker
               players={paymentPlayers}
               participantIds={participantIds}

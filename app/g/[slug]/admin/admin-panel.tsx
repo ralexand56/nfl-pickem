@@ -397,6 +397,8 @@ function SettingsCard({ name, settings }: { name: string; settings: GroupSetting
   const [groupName, setGroupName] = useState(name);
   const [s, setS] = useState(settings);
   const [methodsText, setMethodsText] = useState(settings.paymentMethods.join(", "));
+  // Store rules: the buy-in (money) settings are edited on the website only.
+  const inApp = useAppPlatform() !== null;
   const set = <K extends keyof GroupSettings>(k: K, v: GroupSettings[K]) =>
     setS((prev) => ({ ...prev, [k]: v }));
 
@@ -440,7 +442,7 @@ function SettingsCard({ name, settings }: { name: string; settings: GroupSetting
             maxLength={GROUP_NOTE_MAX}
             rows={4}
             onChange={(e) => set("groupNote", e.target.value)}
-            placeholder="e.g. Winner of the week takes the pot. Season champ gets an extra $50."
+            placeholder={inApp ? "e.g. Picks lock at the first kickoff. Have fun!" : "e.g. Winner of the week takes the pot. Season champ gets an extra $50."}
             className="w-full rounded-control border border-border bg-surface px-3 py-2 text-sm text-text"
           />
           <p className="text-xs text-text-muted text-right tabular-nums">
@@ -523,7 +525,7 @@ function SettingsCard({ name, settings }: { name: string; settings: GroupSetting
           </fieldset>
         </section>
 
-        <section className="space-y-3">
+        {!inApp && <section className="space-y-3">
           <h3 className="text-sm font-semibold text-text uppercase tracking-wide">
             Weekly buy-in
           </h3>
@@ -556,7 +558,7 @@ function SettingsCard({ name, settings }: { name: string; settings: GroupSetting
               </label>
             </div>
           )}
-        </section>
+        </section>}
 
         <section className="space-y-3">
           <h3 className="text-sm font-semibold text-text uppercase tracking-wide">

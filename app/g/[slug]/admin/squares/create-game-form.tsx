@@ -6,6 +6,7 @@ import { createGameAction } from "./actions";
 import { useGroup } from "@/components/GroupProvider";
 import { DEFAULT_SPLIT, validSplit, type EmptySquareRule } from "@/lib/squares";
 import { getWeekLabel } from "@/lib/weeks";
+import { useAppPlatform } from "@/lib/app-bridge";
 import { EmptySquareField, PayoutFields, inputClass } from "./board-fields";
 
 export type ScheduleGame = {
@@ -41,6 +42,8 @@ export default function CreateGameForm({
   const [season, setSeason] = useState(defaultSeason);
   const [name, setName] = useState("");
   const [pricePerSquare, setPricePerSquare] = useState(5);
+  // Store rules: price and payouts are set on the website, not in the phone app.
+  const inApp = useAppPlatform() !== null;
   const [lockAtKickoff, setLockAtKickoff] = useState(true);
   const [split, setSplit] = useState<number[]>(DEFAULT_SPLIT);
   const [emptySquareRule, setEmptySquareRule] = useState<EmptySquareRule>("rollover");
@@ -215,7 +218,7 @@ export default function CreateGameForm({
             Shown as the board&apos;s title. Leave blank to use the matchup.
           </p>
         </div>
-        <div>
+        {!inApp && <div>
           <label htmlFor="board-price" className="block text-sm text-text-muted mb-1">
             Price per square ($)
           </label>
@@ -229,7 +232,7 @@ export default function CreateGameForm({
             min={1}
             step={1}
           />
-        </div>
+        </div>}
       </div>
 
       <fieldset className="space-y-2">
@@ -258,7 +261,7 @@ export default function CreateGameForm({
         </label>
       </fieldset>
 
-      <PayoutFields split={split} onChange={setSplit} />
+      {!inApp && <PayoutFields split={split} onChange={setSplit} />}
       <EmptySquareField value={emptySquareRule} onChange={setEmptySquareRule} />
 
       <button

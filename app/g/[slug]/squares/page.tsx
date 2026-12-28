@@ -7,6 +7,7 @@ import { getGroupContext } from "@/lib/group";
 import { boardLocked, boardTitle } from "@/lib/squares";
 import Card from "@/components/ui/Card";
 import Badge from "@/components/ui/Badge";
+import { isInApp } from "@/lib/in-app";
 
 export const dynamic = "force-dynamic";
 
@@ -19,6 +20,8 @@ export default async function SquaresPage({
 }) {
   const { slug } = await params;
   const ctx = await getGroupContext(slug);
+  // Store rules: no prices inside the phone app.
+  const money = !(await isInApp());
   if (!ctx || !ctx.settings.squaresEnabled) notFound();
 
   const [rows, claimed] = await Promise.all([
@@ -80,8 +83,8 @@ export default async function SquaresPage({
                     </Badge>
                   </div>
                   <div className="mt-1 text-sm text-text-muted">
-                    {config.name && `${config.awayTeam} @ ${config.homeTeam} · `}$
-                    {config.pricePerSquare} per square · {claimedCount}/100 claimed
+                    {config.name && `${config.awayTeam} @ ${config.homeTeam} · `}
+                    {money && `$${config.pricePerSquare} per square · `}{claimedCount}/100 claimed
                     {kickoff &&
                       ` · ${kickoff.toLocaleString("en-US", {
                         weekday: "short",
