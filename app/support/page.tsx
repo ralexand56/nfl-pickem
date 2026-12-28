@@ -7,7 +7,7 @@ export const metadata: Metadata = {
   alternates: { canonical: "/support" },
 };
 
-const EMAIL = "ralexand56@gmail.com";
+const EMAIL = "ralexand56@live.com";
 
 function Question({ q, children }: { q: string; children: React.ReactNode }) {
   return (

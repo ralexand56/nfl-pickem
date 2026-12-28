@@ -97,8 +97,8 @@ export default function PrivacyPolicy() {
             website or in the app. This removes your account, your picks and
             your device&apos;s push token. You can also ask the app owner to do
             it at{" "}
-            <a href="mailto:ralexand56@gmail.com" className="text-link hover:underline">
-              ralexand56@gmail.com
+            <a href="mailto:ralexand56@live.com" className="text-link hover:underline">
+              ralexand56@live.com
             </a>
             .
           </p>
@@ -108,8 +108,8 @@ export default function PrivacyPolicy() {
           <h2 className="font-semibold text-text mb-1">Contact</h2>
           <p>
             Questions about this policy or the app can be sent to{" "}
-            <a href="mailto:ralexand56@gmail.com" className="text-link hover:underline">
-              ralexand56@gmail.com
+            <a href="mailto:ralexand56@live.com" className="text-link hover:underline">
+              ralexand56@live.com
             </a>
             .
           </p>
