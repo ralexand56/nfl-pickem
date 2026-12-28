@@ -34,8 +34,9 @@ import { reminderOneClickUrl, reminderStopUrl } from "@/lib/reminder-links";
 // "Authorization: Bearer $PICK_REMINDER_SECRET". Emails members who started
 // a week's picks but still have something that locks within about an hour,
 // sends a phone notification (no email) to members with the app who haven't
-// started, about an hour before the week's first lock, and, about 10 minutes before a week's first lock, tells each admin who
-// still hasn't finished.
+// started, about an hour before the week's first lock, and, 15 to 30
+// minutes before a week's first lock, tells each admin who still hasn't
+// finished.
 export async function GET(req: Request) {
   const secret = process.env.PICK_REMINDER_SECRET;
   if (!secret || req.headers.get("authorization") !== `Bearer ${secret}`) {
