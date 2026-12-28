@@ -497,7 +497,7 @@ function SettingsCard({ name, settings }: { name: string; settings: GroupSetting
           )}
           <Toggle
             label="Automatic pick reminders"
-            description="About an hour before picks lock, emails members who started their picks but haven't finished. Each email has a link to opt out."
+            description="About an hour before picks lock, emails members who started their picks but haven't finished. Members with the phone app who haven't started get a notification before the first game. Each email has a link to opt out."
             checked={s.autoRemindersEnabled}
             onChange={(v) => set("autoRemindersEnabled", v)}
           />
