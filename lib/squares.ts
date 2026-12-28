@@ -52,6 +52,9 @@ export function payouts(split: number[], pot: number) {
 }
 
 // What happens to a prize whose winning square nobody claimed.
+// Longest admin note shown under a board's title.
+export const BOARD_NOTE_MAX = 500;
+
 export const EMPTY_SQUARE_RULES = {
   rollover: {
     label: "Roll it to the next prize",

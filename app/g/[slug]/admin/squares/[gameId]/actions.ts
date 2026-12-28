@@ -7,6 +7,7 @@ import { revalidatePath } from "next/cache";
 import { and, eq } from "drizzle-orm";
 import { getBoard } from "@/lib/squares-server";
 import {
+  BOARD_NOTE_MAX,
   isEmptySquareRule,
   parsePeriodScores,
   validSplit,
@@ -83,6 +84,14 @@ export async function updateConfigAction(
     emptySquareRule: input.emptySquareRule,
     ...(linked ? {} : { homeTeam, awayTeam }),
   });
+}
+
+// The note can change any time, even on a locked board (e.g. payment details
+// after the numbers are drawn).
+export async function updateNoteAction(slug: string, gameId: string, note: string): Promise<void> {
+  const { group } = await requireGroupAdmin(slug);
+  if (!(await getBoard(group.id, gameId))) throw new Error("Board not found");
+  await updateBoard(slug, gameId, { note: note.trim().slice(0, BOARD_NOTE_MAX) || null });
 }
 
 export async function generateNumbersAction(

@@ -8,11 +8,12 @@ import {
   generateNumbersAction,
   lockBoardAction,
   unlockBoardAction,
+  updateNoteAction,
 } from "./actions";
 import { useGroup } from "@/components/GroupProvider";
 import { useToast } from "@/components/Toast";
 import type { SelectSuperBowlSquaresConfig } from "@/db/schema";
-import { parsePeriodScores, parseSplit, payouts, validSplit } from "@/lib/squares";
+import { BOARD_NOTE_MAX, parsePeriodScores, parseSplit, payouts, validSplit } from "@/lib/squares";
 import { EmptySquareField, PayoutFields, inputClass } from "../board-fields";
 import ScoresCard from "./scores-card";
 import { useAppPlatform } from "@/lib/app-bridge";
@@ -35,6 +36,7 @@ export default function GameAdmin({
   const { slug } = useGroup();
   const linked = !!config.nflGameId;
   const [name, setName] = useState(config.name ?? "");
+  const [note, setNote] = useState(config.note ?? "");
   const [homeTeam, setHomeTeam] = useState(config.homeTeam);
   const [awayTeam, setAwayTeam] = useState(config.awayTeam);
   const [pricePerSquare, setPricePerSquare] = useState(config.pricePerSquare);
@@ -94,6 +96,18 @@ export default function GameAdmin({
     startTransition(async () => {
       await generateNumbersAction(slug, gameId);
       router.refresh();
+    });
+  }
+
+  function handleSaveNote() {
+    startTransition(async () => {
+      try {
+        await updateNoteAction(slug, gameId, note);
+        toast.success(note.trim() ? "Note saved" : "Note removed");
+        router.refresh();
+      } catch (e) {
+        toast.error(e instanceof Error ? e.message : "Couldn't save the note");
+      }
     });
   }
 
@@ -235,6 +249,35 @@ export default function GameAdmin({
             {pending ? "Saving…" : "Save settings"}
           </button>
         </fieldset>
+      </div>
+
+      <div className="rounded-card border border-border p-4">
+        <h2 className="text-lg font-semibold mb-1 text-text">Note to players</h2>
+        <p className="text-sm text-text-muted mb-3">
+          Shown under the board&apos;s title, for example how to pay for squares or how
+          prizes are handed out. You can change it any time, even after the board locks.
+        </p>
+        <textarea
+          id="board-note"
+          value={note}
+          maxLength={BOARD_NOTE_MAX}
+          rows={3}
+          onChange={(e) => setNote(e.target.value)}
+          className={inputClass}
+          placeholder="e.g. Pay Rico by Sunday. Questions? Text the group."
+        />
+        <div className="mt-2 flex items-center justify-between gap-3">
+          <span className="text-xs text-text-muted tabular-nums">
+            {note.length} / {BOARD_NOTE_MAX}
+          </span>
+          <button
+            onClick={handleSaveNote}
+            disabled={pending || note.trim() === (config.note ?? "")}
+            className="px-4 py-2 bg-brand-600 text-white rounded-control disabled:opacity-50"
+          >
+            {pending ? "Saving…" : "Save note"}
+          </button>
+        </div>
       </div>
 
       <ScoresCard
