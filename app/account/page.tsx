@@ -7,6 +7,7 @@ import { db } from "@/db";
 import { users } from "@/db/schema";
 import { deleteBlockers } from "@/lib/account";
 import { getUserGroups, getViewerId } from "@/lib/group";
+import { isInApp } from "@/lib/in-app";
 import DeleteAccount from "./delete-account";
 
 export const dynamic = "force-dynamic";
@@ -25,6 +26,8 @@ export default async function AccountPage() {
     deleteBlockers(userId),
   ]);
   if (!user) redirect("/signin?callbackUrl=/account");
+  // The phone app has no payment tracking, so it doesn't mention those records.
+  const inApp = await isInApp();
 
   return (
     <div className="max-w-xl mx-auto p-6 space-y-6">
@@ -50,8 +53,11 @@ export default async function AccountPage() {
       <Card className="p-6 space-y-4">
         <h2 className="font-semibold text-text">Delete your account</h2>
         <p className="text-sm text-text-muted">
-          This permanently deletes your account, your picks and tiebreakers in every
-          group, and your payment records. Squares you claimed become open again. It
+          This permanently deletes your account{inApp ? "" : ","}{" "}
+          {inApp
+            ? "and your picks and tiebreakers in every group."
+            : "your picks and tiebreakers in every group, and your payment records."}{" "}
+          Squares you claimed become open again. It
           can&apos;t be undone.
         </p>
         {blockers.length > 0 ? (
