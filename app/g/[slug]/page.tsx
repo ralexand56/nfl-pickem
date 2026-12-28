@@ -6,6 +6,7 @@ import { WEEK_LABELS, getWeekStatus } from "@/lib/weeks";
 import { getGroupContext } from "@/lib/group";
 import { notFound } from "next/navigation";
 import StartOwnGroupPrompt from "@/components/StartOwnGroupPrompt";
+import { isInApp } from "@/lib/in-app";
 
 export default async function GroupHome({
   params,
@@ -17,6 +18,8 @@ export default async function GroupHome({
   if (!ctx) notFound();
   const base = `/g/${slug}`;
   const current = await getCurrentNfl();
+  // Store rules: no pitch to buy a group inside the phone app.
+  const inApp = await isInApp();
   const season = current.season ?? new Date().getFullYear();
 
   const renderWeek = (week: number, label: string) => {
@@ -40,7 +43,7 @@ export default async function GroupHome({
   return (
     <main className="max-w-4xl mx-auto p-6">
       <h1 className="text-3xl font-bold mb-4 text-text">{ctx.group.name}</h1>
-      {!ctx.viewer.isAdmin && <StartOwnGroupPrompt />}
+      {!ctx.viewer.isAdmin && !inApp && <StartOwnGroupPrompt />}
       <p className="text-text-muted mb-4">
         Choose a week to make your picks.
         {current.week != null && current.season === season && (
