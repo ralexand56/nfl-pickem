@@ -11,6 +11,7 @@ import Table, { TableContainer } from "@/components/ui/Table";
 import PaymentTracker, { PaidToggle } from "@/components/PaymentTracker";
 import { getWeekPayments } from "@/lib/payments";
 import { getGroupContext } from "@/lib/group";
+import { isInApp } from "@/lib/in-app";
 import { notFound } from "next/navigation";
 import { getCurrentNfl } from "@/lib/server";
 import { getWeekLabel, getWeekStatus } from "@/lib/weeks";
@@ -77,7 +78,9 @@ export default async function Leaderboard({
   ]);
   const viewer = ctx.viewer;
   const paymentByUser = new Map(paymentPlayers.map((p) => [p.id, p]));
-  const { buyInEnabled, tiebreakerEnabled, includePlayoffs } = ctx.settings;
+  const { tiebreakerEnabled, includePlayoffs } = ctx.settings;
+  // Store rules: buy-in tracking (money) stays off the phone app.
+  const buyInEnabled = ctx.settings.buyInEnabled && !(await isInApp());
   // Other members' guesses stay private until the tiebreaker locks, if the
   // group hides picks or tiebreaker guesses.
   const guessesHidden =

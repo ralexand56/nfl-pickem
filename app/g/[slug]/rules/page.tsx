@@ -3,6 +3,7 @@ import { notFound } from "next/navigation";
 import Card from "@/components/ui/Card";
 import LinkifiedText from "@/components/LinkifiedText";
 import { getGroupContext } from "@/lib/group";
+import { isInApp } from "@/lib/in-app";
 import { hidesTiebreakerGuesses } from "@/lib/group-settings";
 
 export const dynamic = "force-dynamic";
@@ -101,7 +102,7 @@ export default async function RulesPage({
           )}
         </Section>
 
-        {s.buyInEnabled && (
+        {s.buyInEnabled && !(await isInApp()) && (
           <Section title="Weekly buy-in">
             <Rule>
               The buy-in is ${s.buyInAmount} per week

@@ -11,6 +11,7 @@ import {
   payouts,
 } from "@/lib/squares";
 import CreateGameForm from "./create-game-form";
+import { isInApp } from "@/lib/in-app";
 
 export const dynamic = "force-dynamic";
 
@@ -45,6 +46,8 @@ export default async function SquaresGamesAdminPage({
 }) {
   const { slug } = await params;
   const { group } = await requireGroupAdmin(slug).catch(() => notFound());
+  // Store rules: no prices or payouts inside the phone app.
+  const money = !(await isInApp());
   const [boards, upcoming] = await Promise.all([
     getBoards(group.id),
     db
@@ -109,15 +112,21 @@ export default async function SquaresGamesAdminPage({
                         </p>
                       )}
                       <p>
-                        ${config.pricePerSquare} per square · {claimedCount}/100 claimed · $
-                        {claimedCount * config.pricePerSquare} collected
+                        {money
+                          ? `$${config.pricePerSquare} per square · ${claimedCount}/100 claimed · $${claimedCount * config.pricePerSquare} collected`
+                          : `${claimedCount}/100 claimed`}
                       </p>
                       <p>
-                        Payouts:{" "}
-                        {payouts(parseSplit(config.payoutSplit), claimedCount * config.pricePerSquare)
-                          .map((p) => `${p.period} ${p.percent}% ($${p.amount})`)
-                          .join(" · ")}
-                        {" · Empty winning square: "}
+                        {money && (
+                          <>
+                            Payouts:{" "}
+                            {payouts(parseSplit(config.payoutSplit), claimedCount * config.pricePerSquare)
+                              .map((p) => `${p.period} ${p.percent}% ($${p.amount})`)
+                              .join(" · ")}
+                            {" · "}
+                          </>
+                        )}
+                        {"Empty winning square: "}
                         {config.emptySquareRule === "split" ? "shared" : "rolls over"}
                       </p>
                       <p>

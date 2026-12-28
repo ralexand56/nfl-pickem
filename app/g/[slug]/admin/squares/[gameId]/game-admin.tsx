@@ -15,6 +15,7 @@ import type { SelectSuperBowlSquaresConfig } from "@/db/schema";
 import { parsePeriodScores, parseSplit, payouts, validSplit } from "@/lib/squares";
 import { EmptySquareField, PayoutFields, inputClass } from "../board-fields";
 import ScoresCard from "./scores-card";
+import { useAppPlatform } from "@/lib/app-bridge";
 
 export default function GameAdmin({
   config,
@@ -37,6 +38,8 @@ export default function GameAdmin({
   const [homeTeam, setHomeTeam] = useState(config.homeTeam);
   const [awayTeam, setAwayTeam] = useState(config.awayTeam);
   const [pricePerSquare, setPricePerSquare] = useState(config.pricePerSquare);
+  // Store rules: price and payouts are set on the website, not in the phone app.
+  const inApp = useAppPlatform() !== null;
   const [split, setSplit] = useState(() => parseSplit(config.payoutSplit));
   const [lockAtKickoff, setLockAtKickoff] = useState(config.lockAtKickoff);
   const [emptySquareRule, setEmptySquareRule] = useState(config.emptySquareRule);
@@ -185,7 +188,7 @@ export default function GameAdmin({
               </div>
             </div>
           )}
-          <div>
+          {!inApp && <div>
             <label htmlFor="board-price" className="block text-sm text-text-muted mb-1">
               Price per square ($)
             </label>
@@ -198,7 +201,7 @@ export default function GameAdmin({
               onChange={(e) => setPricePerSquare(Number(e.target.value))}
               className={inputClass}
             />
-          </div>
+          </div>}
           {linked && (
             <fieldset className="space-y-2">
               <legend className="block text-sm text-text-muted mb-1">Close claiming</legend>
@@ -222,7 +225,7 @@ export default function GameAdmin({
               </label>
             </fieldset>
           )}
-          <PayoutFields split={split} onChange={setSplit} />
+          {!inApp && <PayoutFields split={split} onChange={setSplit} />}
           <EmptySquareField value={emptySquareRule} onChange={setEmptySquareRule} />
           <button
             onClick={handleUpdateConfig}

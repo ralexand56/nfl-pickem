@@ -19,6 +19,7 @@ import { notFound } from "next/navigation";
 import SquaresGrid from "../squares-grid";
 import { getUserMap } from "@/lib/users";
 import Card from "@/components/ui/Card";
+import { isInApp } from "@/lib/in-app";
 
 export const dynamic = "force-dynamic";
 
@@ -54,6 +55,9 @@ export default async function SquaresPage({
   const board = await getBoard(groupId, gameId, { withScores: true });
   if (!board) notFound();
   const { config, locked, kickoffMs } = board;
+  // Store rules: the phone app shows no prices, pot or payouts (members settle
+  // up outside the app). The website still shows them.
+  const money = !(await isInApp());
   const kickoffLabel =
     kickoffMs != null
       ? new Date(kickoffMs).toLocaleString("en-US", {
@@ -114,7 +118,7 @@ export default async function SquaresPage({
     <main className="max-w-7xl mx-auto p-6">
       <h1 className="text-3xl font-bold mb-2 text-text">{boardTitle(config)}</h1>
       <p className="text-text-muted mb-6">
-        ${config.pricePerSquare} per square · {config.awayTeam} @ {config.homeTeam}
+        {money && `$${config.pricePerSquare} per square · `}{config.awayTeam} @ {config.homeTeam}
         {kickoffLabel && ` · ${kickoffLabel}`}
         {locked && <span className="ml-2 font-semibold">• LOCKED</span>}
         {isBoardFull && (
@@ -127,7 +131,7 @@ export default async function SquaresPage({
       <Card className="mb-6 bg-brand-50 border-transparent">
         <h2 className="font-semibold mb-2 text-text">How It Works:</h2>
         <ul className="text-sm text-text-muted space-y-1">
-          <li>• Click any available square to claim it for ${config.pricePerSquare}</li>
+          <li>• Click any available square to claim it{money && ` for $${config.pricePerSquare}`}</li>
           <li>• Click your own square again to unclaim it (green squares)</li>
           <li>
             •{" "}
@@ -143,13 +147,13 @@ export default async function SquaresPage({
             • A square wins when its numbers match the last digit of each
             team&apos;s score at: {prizes.map((p) => PERIOD_MOMENT[p.period]).join(", ")}
           </li>
-          <li>
+          {money && <li>
             • Prizes come from what&apos;s collected: ${config.pricePerSquare} × {filledCount}{" "}
             {filledCount === 1 ? "square" : "squares"} = ${pot} so far.{" "}
             {prizes.map((p) => `${p.period} ${p.percent}% ($${p.amount})`).join(" · ")}
             {!isBoardFull &&
               ` (if the board fills: ${fullPrizes.map((p) => `$${p.amount}`).join(" · ")})`}
-          </li>
+          </li>}
           <li>• {EMPTY_SQUARE_RULES[config.emptySquareRule].rule}</li>
         </ul>
       </Card>
@@ -181,14 +185,14 @@ export default async function SquaresPage({
                     <span className="text-text">
                       {p.outcome === "pending" && (
                         <span className="text-text-muted">
-                          {formatCents(p.baseCents + p.rolledInCents)} · waiting for the score
+                          {money ? `${formatCents(p.baseCents + p.rolledInCents)} · w` : "W"}aiting for the score
                         </span>
                       )}
                       {p.outcome === "won" && (
                         <>
-                          <span className="font-semibold">{nameOf(p.ownerId!)}</span> wins{" "}
-                          {formatCents(p.baseCents + p.rolledInCents)}
-                          {p.rolledInCents > 0 && (
+                          <span className="font-semibold">{nameOf(p.ownerId!)}</span> wins
+                          {money && ` ${formatCents(p.baseCents + p.rolledInCents)}`}
+                          {money && p.rolledInCents > 0 && (
                             <span className="text-text-muted">
                               {" "}
                               (incl. {formatCents(p.rolledInCents)} rolled over)
@@ -198,13 +202,13 @@ export default async function SquaresPage({
                       )}
                       {p.outcome === "rolled" && (
                         <span className="text-text-muted">
-                          Empty square · {formatCents(p.baseCents + p.rolledInCents)} rolls to{" "}
+                          Empty square · {money ? `${formatCents(p.baseCents + p.rolledInCents)} rolls` : "rolls over"} to{" "}
                           {p.rolledTo}
                         </span>
                       )}
                       {p.outcome === "shared" && (
                         <span className="text-text-muted">
-                          Empty square · {formatCents(p.baseCents + p.rolledInCents)} shared by
+                          Empty square · {money ? `${formatCents(p.baseCents + p.rolledInCents)} shared` : "shared"} by
                           everyone with squares
                         </span>
                       )}
@@ -212,7 +216,7 @@ export default async function SquaresPage({
                   </li>
                 ))}
               </ul>
-              {results.winningsCents.size > 0 && (
+              {money && results.winningsCents.size > 0 && (
                 <div className="mt-4 border-t border-border pt-3">
                   <h3 className="text-sm font-semibold text-text mb-1">Payouts so far</h3>
                   <ul className="grid gap-1 text-sm sm:grid-cols-2">
@@ -243,7 +247,7 @@ export default async function SquaresPage({
       />
 
       <div className="mt-6 text-sm text-text-muted">
-        <p>Pot so far: ${pot}</p>
+        {money && <p>Pot so far: ${pot}</p>}
         <p>
           Claimed squares: {squares.filter((s) => s.userId).length} / 100
         </p>
@@ -296,8 +300,8 @@ export default async function SquaresPage({
                     </div>
                   </div>
                   <div className="text-right">
-                    <div className="font-semibold text-lg text-text">${totalOwed}</div>
-                    {isPaid && (
+                    {money && <div className="font-semibold text-lg text-text">${totalOwed}</div>}
+                    {money && isPaid && (
                       <div className="text-xs text-success">Paid ✓</div>
                     )}
                   </div>
