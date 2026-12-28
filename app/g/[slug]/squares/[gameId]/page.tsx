@@ -19,6 +19,7 @@ import { notFound } from "next/navigation";
 import SquaresGrid from "../squares-grid";
 import { getUserMap } from "@/lib/users";
 import Card from "@/components/ui/Card";
+import LinkifiedText from "@/components/LinkifiedText";
 import { isInApp } from "@/lib/in-app";
 
 export const dynamic = "force-dynamic";
@@ -127,6 +128,11 @@ export default async function SquaresPage({
           </span>
         )}
       </p>
+      {config.note && (
+        <p className="-mt-3 mb-6 whitespace-pre-line text-text">
+          <LinkifiedText text={config.note} />
+        </p>
+      )}
 
       <Card className="mb-6 bg-brand-50 border-transparent">
         <h2 className="font-semibold mb-2 text-text">How It Works:</h2>

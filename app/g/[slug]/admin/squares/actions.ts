@@ -5,10 +5,11 @@ import { revalidatePath } from "next/cache";
 import { db } from "@/db";
 import { games, superBowlSquaresConfig } from "@/db/schema";
 import { requireGroupAdmin } from "@/lib/group";
-import { boardIdFrom, isEmptySquareRule, validSplit, type EmptySquareRule } from "@/lib/squares";
+import { BOARD_NOTE_MAX, boardIdFrom, isEmptySquareRule, validSplit, type EmptySquareRule } from "@/lib/squares";
 
 export type NewBoard = {
   name: string;
+  note: string;
   pricePerSquare: number;
   payoutSplit: number[];
   emptySquareRule: EmptySquareRule;
@@ -53,6 +54,7 @@ export async function createGameAction(slug: string, input: NewBoard): Promise<s
   }
 
   const name = input.name.trim().slice(0, 80) || null;
+  const note = (input.note ?? "").trim().slice(0, BOARD_NOTE_MAX) || null;
 
   // A readable id that's unique within the group: "packers-at-bears",
   // then "packers-at-bears-2", ...
@@ -75,6 +77,7 @@ export async function createGameAction(slug: string, input: NewBoard): Promise<s
     gameId: boardId,
     ...teams,
     name,
+    note,
     nflGameId,
     lockAtKickoff,
     payoutSplit: input.payoutSplit,

@@ -4,7 +4,7 @@ import { useRouter } from "next/navigation";
 import { useState, useSyncExternalStore, useTransition } from "react";
 import { createGameAction } from "./actions";
 import { useGroup } from "@/components/GroupProvider";
-import { DEFAULT_SPLIT, validSplit, type EmptySquareRule } from "@/lib/squares";
+import { BOARD_NOTE_MAX, DEFAULT_SPLIT, validSplit, type EmptySquareRule } from "@/lib/squares";
 import { getWeekLabel } from "@/lib/weeks";
 import { useAppPlatform } from "@/lib/app-bridge";
 import { EmptySquareField, PayoutFields, inputClass } from "./board-fields";
@@ -42,6 +42,7 @@ export default function CreateGameForm({
   const [season, setSeason] = useState(defaultSeason);
   const [name, setName] = useState("");
   const [pricePerSquare, setPricePerSquare] = useState(5);
+  const [note, setNote] = useState("");
   // Store rules: price and payouts are set on the website, not in the phone app.
   const inApp = useAppPlatform() !== null;
   const [lockAtKickoff, setLockAtKickoff] = useState(true);
@@ -74,7 +75,7 @@ export default function CreateGameForm({
   function handleSubmit(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const common = { name, pricePerSquare, payoutSplit: split, emptySquareRule };
+    const common = { name, note, pricePerSquare, payoutSplit: split, emptySquareRule };
     startTransition(async () => {
       try {
         const boardId = await createGameAction(
@@ -262,6 +263,24 @@ export default function CreateGameForm({
       </fieldset>
 
       {!inApp && <PayoutFields split={split} onChange={setSplit} />}
+
+      <div>
+        <label htmlFor="board-note" className="block text-sm text-text-muted mb-1">
+          Note to players (optional)
+        </label>
+        <textarea
+          id="board-note"
+          value={note}
+          maxLength={BOARD_NOTE_MAX}
+          rows={3}
+          onChange={(e) => setNote(e.target.value)}
+          className={inputClass}
+          placeholder="e.g. Pay Rico by Sunday. Questions? Text the group."
+        />
+        <p className="mt-1 text-xs text-text-muted">
+          Shown under the board&apos;s title, for example how to pay for squares. You can change it later.
+        </p>
+      </div>
       <EmptySquareField value={emptySquareRule} onChange={setEmptySquareRule} />
 
       <button

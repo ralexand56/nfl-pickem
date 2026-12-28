@@ -329,6 +329,8 @@ export const superBowlSquaresConfig = pgTable(
     periodScores: jsonb("period_scores").$type<({ away: number; home: number } | null)[]>(),
     // Entered by an admin, so live scores don't overwrite them.
     scoresManual: boolean("scores_manual").notNull().default(false),
+    // Admin-written note shown under the board's title (e.g. how to pay).
+    note: text("note"),
   },
   (t) => [unique("squares_config_group_game_unique").on(t.groupId, t.gameId)],
 );
