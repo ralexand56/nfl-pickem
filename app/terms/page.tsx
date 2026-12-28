@@ -162,8 +162,8 @@ export default function TermsOfService() {
         <Section title="Contact">
           <p>
             Questions or refund requests:{" "}
-            <a href="mailto:ralexand56@gmail.com" className="text-link hover:underline">
-              ralexand56@gmail.com
+            <a href="mailto:ralexand56@live.com" className="text-link hover:underline">
+              ralexand56@live.com
             </a>
             . See also our{" "}
             <a href="/privacy" className="text-link hover:underline">

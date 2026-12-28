@@ -55,7 +55,7 @@ You chose to renew automatically each NFL season. Here's how it works:
   ${SITE_URL}/g/${opts.groupSlug}/admin
   Turning it off stops future charges; your current season stays active.
 
-Questions or refunds: reply to this email or write to ralexand56@gmail.com.
+Questions or refunds: reply to this email or write to ralexand56@live.com.
 Terms: ${SITE_URL}/terms
 `
   );
@@ -78,7 +78,7 @@ export async function sendRenewalReminder(opts: {
 - To stop the renewal, turn off automatic renewal on your group's admin page before that date:
   ${SITE_URL}/g/${opts.groupSlug}/admin
 
-Questions or refunds: write to ralexand56@gmail.com.
+Questions or refunds: write to ralexand56@live.com.
 `
   );
 }
