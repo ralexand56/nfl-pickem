@@ -51,11 +51,12 @@ export function isReminderDue(lockAt: number, nowMs: number) {
 }
 
 // The admins' "who hasn't finished" email goes out right before the week's
-// first lock, after members have had their own reminder. With runs about
-// every 15 minutes (often a few late), the first run 16 to 1 minutes ahead
-// sends it, so it usually lands 5 to 15 minutes before kickoff.
+// first lock, after members have had their own reminder. Runs are meant to
+// come every 15 minutes, but GitHub often starts them late, with gaps of up
+// to about 35 minutes, so the first run 35 to 1 minutes ahead sends it. It
+// usually lands 15 to 30 minutes before kickoff.
 export const DIGEST_MIN_LEAD_MS = 1 * MINUTE;
-export const DIGEST_MAX_LEAD_MS = 16 * MINUTE;
+export const DIGEST_MAX_LEAD_MS = 35 * MINUTE;
 
 export function isDigestDue(lockAt: number, nowMs: number) {
   const lead = lockAt - nowMs;

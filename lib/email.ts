@@ -125,7 +125,7 @@ ${footer}
   );
 }
 
-// To a group's admins, about 10 minutes before a week's picks first lock: who
+// To a group's admins, 15 to 30 minutes before a week's picks first lock: who
 // started their picks but hasn't finished.
 export async function sendUnfinishedDigest(opts: {
   to: string;
