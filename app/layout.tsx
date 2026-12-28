@@ -1,4 +1,4 @@
-import type { Metadata } from "next";
+import type { Metadata, Viewport } from "next";
 import { Geist, Geist_Mono, Outfit } from "next/font/google";
 import "./globals.css";
 import Nav from "@/components/Nav";
@@ -8,7 +8,7 @@ import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site"
 import SiteAnalytics from "@/components/SiteAnalytics";
 import SiteFooter from "@/components/SiteFooter";
 import AppBridge from "@/components/AppBridge";
-import { getAppPlatform } from "@/lib/in-app";
+import { getAppPlatform, isInApp } from "@/lib/in-app";
 
 const geistSans = Geist({
   variable: "--font-geist-sans",
@@ -58,6 +58,17 @@ export const metadata: Metadata = {
   },
 };
 
+// In the phone app the page runs edge to edge, so ask iOS for the real side
+// insets: iPhone Duo keeps the clock and battery in a strip down one side.
+// Without viewport-fit=cover, env(safe-area-inset-*) is always 0.
+export async function generateViewport(): Promise<Viewport> {
+  return {
+    width: "device-width",
+    initialScale: 1,
+    ...((await isInApp()) && { viewportFit: "cover" as const }),
+  };
+}
+
 export default async function RootLayout({
   children,
 }: {
@@ -72,7 +83,15 @@ export default async function RootLayout({
       <body className="font-sans min-h-screen">
         <SessionProvider>
           <Nav groups={groups} inApp={inApp} />
-          <main>{children}</main>
+          <main
+            className={
+              inApp
+                ? "pl-[env(safe-area-inset-left)] pr-[env(safe-area-inset-right)]"
+                : undefined
+            }
+          >
+            {children}
+          </main>
           {inApp ? <AppBridge signedIn={!!viewerId} /> : <SiteFooter signedIn={!!viewerId} />}
           <SiteAnalytics />
         </SessionProvider>
