@@ -67,6 +67,9 @@
     --color-link: #d9ae7f;
 
     --color-brand-50: #2a2826;
+    /* Warm tint cards (bg-accent-50) sit behind text-text, so darken them too. */
+    --color-accent-50: #2a231b;
+    --color-accent-100: #3d3226;
     --color-success: #4ade80;
     --color-success-muted: #052e1f;
     --color-danger: #f87171;
