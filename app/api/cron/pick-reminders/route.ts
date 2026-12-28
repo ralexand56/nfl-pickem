@@ -9,6 +9,7 @@ import {
   groups,
   pickReminders,
   picks,
+  pushTokens,
   users,
   weeklyTiebreakers,
 } from "@/db/schema";
@@ -32,7 +33,8 @@ import { reminderOneClickUrl, reminderStopUrl } from "@/lib/reminder-links";
 // (.github/workflows/pick-reminders.yml), which sends
 // "Authorization: Bearer $PICK_REMINDER_SECRET". Emails members who started
 // a week's picks but still have something that locks within about an hour,
-// and, about 10 minutes before a week's first lock, tells each admin who
+// sends a phone notification (no email) to members with the app who haven't
+// started, about an hour before the week's first lock, and, about 10 minutes before a week's first lock, tells each admin who
 // still hasn't finished.
 export async function GET(req: Request) {
   const secret = process.env.PICK_REMINDER_SECRET;
@@ -131,15 +133,32 @@ export async function GET(req: Request) {
         failed += result.failed;
       }
 
+      // Members who haven't started hear only by phone, and only before the
+      // week's first lock, so look up who has the app signed in.
+      const firstLockDue = locks[0] !== undefined && dueLocks.includes(locks[0]);
+      const withApp =
+        firstLockDue && members.length > 0
+          ? new Set(
+              (
+                await db
+                  .selectDistinct({ userId: pushTokens.userId })
+                  .from(pushTokens)
+                  .where(inArray(pushTokens.userId, members.map((m) => m.id)))
+              ).map((r) => r.userId)
+            )
+          : new Set<string>();
+
       for (const lockAt of dueLocks) {
         for (const m of members) {
-          if (!m.email || skipRecent.has(m.id)) continue;
+          if (skipRecent.has(m.id)) continue;
           const pickedGameIds = new Set(
             weekPicks.filter((p) => p.userId === m.id).map((p) => p.gameId)
           );
           const hasTiebreaker = tiebreakers.some((t) => t.userId === m.id);
-          // Only people who've started this week.
-          if (pickedGameIds.size === 0 && !hasTiebreaker) continue;
+          const started = pickedGameIds.size > 0 || hasTiebreaker;
+          // Started: email plus push. Not started: a push before the first
+          // lock only, to people with the app.
+          if (started ? !m.email : lockAt !== locks[0] || !withApp.has(m.id)) continue;
           if (!dueAtLock({ lockAt, games: gs, settings, pickedGameIds, hasTiebreaker }).any) continue;
 
           // Claim first so overlapping runs can't double-send.
@@ -156,28 +175,34 @@ export async function GET(req: Request) {
           try {
             // Email, plus a push to any phone they use the app on. Either
             // one getting through counts as reminded.
+            const weekLabel = getWeekLabel(week);
+            const emailing = started
+              ? sendPickReminder({
+                    to: m.email!,
+                    groupName: group.name,
+                    weekLabel: getWeekLabel(week),
+                    summary: pickStatusSummary(status),
+                    deadline: `${deadline.day}, ${deadline.time}`,
+                    path,
+                    automatic: {
+                      stopUrl: reminderStopUrl(group.id, m.id),
+                      oneClickUrl: reminderOneClickUrl(group.id, m.id),
+                    },
+                  }).then(
+                    () => true,
+                    (error) => {
+                      console.error("Automatic pick reminder email failed:", m.id, error);
+                      return false;
+                    }
+                  )
+              : Promise.resolve(false);
             const [emailed, pushed] = await Promise.all([
-              sendPickReminder({
-                to: m.email,
-                groupName: group.name,
-                weekLabel: getWeekLabel(week),
-                summary: pickStatusSummary(status),
-                deadline: `${deadline.day}, ${deadline.time}`,
-                path,
-                automatic: {
-                  stopUrl: reminderStopUrl(group.id, m.id),
-                  oneClickUrl: reminderOneClickUrl(group.id, m.id),
-                },
-              }).then(
-                () => true,
-                (error) => {
-                  console.error("Automatic pick reminder email failed:", m.id, error);
-                  return false;
-                }
-              ),
+              emailing,
               sendPush([m.id], {
-                title: `${getWeekLabel(week)} picks lock soon`,
-                body: `${group.name}: ${pickStatusSummary(status)}. Locks ${deadline.day}, ${deadline.time}.`,
+                title: `${weekLabel} picks lock soon`,
+                body: started
+                  ? `${group.name}: ${pickStatusSummary(status)}. Locks ${deadline.day}, ${deadline.time}.`
+                  : `${group.name}: you haven't made your ${weekLabel} picks yet. The first game locks ${deadline.day}, ${deadline.time}.`,
                 path,
               }),
             ]);
