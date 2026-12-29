@@ -33,6 +33,12 @@ function SignInForm() {
   async function sendMagicLink(e: React.FormEvent) {
     e.preventDefault();
     if (!email) return;
+    // Our own domain has no mailboxes, so a link sent there never arrives. In
+    // the app that's a store reviewer with the demo account: ask for the code.
+    if (app && email.trim().toLowerCase().endsWith("@thepickemclub.com")) {
+      setCodeForm(true);
+      return;
+    }
     await signIn("email", { email, callbackUrl, redirect: false });
     setSent(true);
   }
@@ -152,6 +158,9 @@ function CodeSignIn({
 
   return (
     <form onSubmit={submit} className="space-y-3">
+      <p className="text-sm text-text-muted text-center">
+        Enter your email and the sign-in code you were given.
+      </p>
       <Input
         type="email"
         required
