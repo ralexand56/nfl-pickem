@@ -22,3 +22,11 @@ jobs:
           curl -fsS --max-time 120 \
             -H "Authorization: Bearer ${{ secrets.PICK_REMINDER_SECRET }}" \
             https://thepickemclub.com/api/cron/pick-reminders
+      # Phone notifications with the week's results, once every game is final.
+      # Runs even if the reminders step failed.
+      - name: Send weekly results
+        if: always()
+        run: |
+          curl -fsS --max-time 50 \
+            -H "Authorization: Bearer ${{ secrets.PICK_REMINDER_SECRET }}" \
+            https://thepickemclub.com/api/cron/week-results

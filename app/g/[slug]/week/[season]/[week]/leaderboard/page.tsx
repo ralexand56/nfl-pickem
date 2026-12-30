@@ -2,6 +2,7 @@ import { db } from "@/db";
 import { games, picks, weeklyTiebreakers } from "@/db/schema";
 import { and, eq, inArray, desc } from "drizzle-orm";
 import { scoreUser } from "@/lib/scoring";
+import { rankPlayers } from "@/lib/week-results";
 import { getUserMap } from "@/lib/users";
 import { syncScoresMinimal } from "@/lib/server/syncScoresMinimal";
 import Image from "next/image";
@@ -92,8 +93,8 @@ export default async function Leaderboard({
   const userIds = Array.from(new Set(ps.map((p) => p.userId))).filter(
     (uid) => userMap[uid]
   );
-  const rows = userIds
-    .map((uid) => ({
+  const rows = rankPlayers(
+    userIds.map((uid) => ({
       uid,
       ...scoreUser(
         uid,
@@ -102,11 +103,7 @@ export default async function Leaderboard({
         tiebreakerEnabled ? tbs.find((t) => t.userId === uid) || null : null
       ),
     }))
-    .sort(
-      (a, b) =>
-        b.correct - a.correct ||
-        (a.tieDistance ?? 9999) - (b.tieDistance ?? 9999)
-    );
+  );
 
   const winner = rows[0];
 

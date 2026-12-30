@@ -1,14 +1,15 @@
 import type { Metadata } from "next";
 import Link from "next/link";
 import { redirect } from "next/navigation";
-import { eq } from "drizzle-orm";
+import { asc, eq } from "drizzle-orm";
 import Card from "@/components/ui/Card";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { groupMembers, groups as groupsTable, users } from "@/db/schema";
 import { deleteBlockers } from "@/lib/account";
 import { getUserGroups, getViewerId } from "@/lib/group";
 import { isInApp } from "@/lib/in-app";
 import DeleteAccount from "./delete-account";
+import WeekResultsToggles from "./week-results-toggles";
 
 export const dynamic = "force-dynamic";
 
@@ -20,10 +21,16 @@ export const metadata: Metadata = {
 export default async function AccountPage() {
   const userId = await getViewerId();
   if (!userId) redirect("/signin?callbackUrl=/account");
-  const [[user], groups, blockers] = await Promise.all([
+  const [[user], groups, blockers, resultPrefs] = await Promise.all([
     db.select().from(users).where(eq(users.id, userId)),
     getUserGroups(userId),
     deleteBlockers(userId),
+    db
+      .select({ groupId: groupsTable.id, name: groupsTable.name, off: groupMembers.weekResultsOff })
+      .from(groupMembers)
+      .innerJoin(groupsTable, eq(groupsTable.id, groupMembers.groupId))
+      .where(eq(groupMembers.userId, userId))
+      .orderBy(asc(groupsTable.name)),
   ]);
   if (!user) redirect("/signin?callbackUrl=/account");
   // The phone app has no payment tracking, so it doesn't mention those records.
@@ -49,6 +56,19 @@ export default async function AccountPage() {
           </p>
         )}
       </Card>
+
+      {resultPrefs.length > 0 && (
+        <Card className="p-6 space-y-3">
+          <h2 className="font-semibold text-text">Weekly results notifications</h2>
+          <p className="text-sm text-text-muted">
+            When a week&apos;s last game is final, the iPhone app tells you who
+            won and where you finished. Choose which groups to hear from.
+          </p>
+          <WeekResultsToggles
+            groups={resultPrefs.map(({ off, ...g }) => ({ ...g, on: !off }))}
+          />
+        </Card>
+      )}
 
       <Card className="p-6 space-y-4">
         <h2 className="font-semibold text-text">Delete your account</h2>

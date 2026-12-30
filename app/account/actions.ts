@@ -1,7 +1,7 @@
 "use server";
-import { eq } from "drizzle-orm";
+import { and, eq } from "drizzle-orm";
 import { db } from "@/db";
-import { users } from "@/db/schema";
+import { groupMembers, users } from "@/db/schema";
 import { deleteBlockers } from "@/lib/account";
 import { getViewerId } from "@/lib/group";
 
@@ -17,4 +17,15 @@ export async function deleteAccountAction(confirm: string): Promise<{ error?: st
   }
   await db.delete(users).where(eq(users.id, userId));
   return {};
+}
+
+// Turns the "results are in" phone notification on or off for one group.
+// Only ever touches the viewer's own membership.
+export async function setWeekResultsAction(groupId: string, on: boolean): Promise<void> {
+  const userId = await getViewerId();
+  if (!userId) throw new Error("You're signed out.");
+  await db
+    .update(groupMembers)
+    .set({ weekResultsOff: !on })
+    .where(and(eq(groupMembers.groupId, groupId), eq(groupMembers.userId, userId)));
 }
