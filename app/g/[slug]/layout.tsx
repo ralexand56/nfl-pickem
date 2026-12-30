@@ -5,6 +5,7 @@ import { notFound, redirect } from "next/navigation";
 import { safeGroupPath } from "@/lib/return-path";
 import { GroupProvider } from "@/components/GroupProvider";
 import GroupNote from "@/components/GroupNote";
+import GetAppPrompt from "@/components/GetAppPrompt";
 import { getGroupContext, getViewerId, isSeasonActive } from "@/lib/group";
 import { getCurrentNfl } from "@/lib/server";
 import { isInApp } from "@/lib/in-app";
@@ -71,6 +72,7 @@ export default async function GroupLayout({
           )}
         </div>
       )}
+      {!inApp && <GetAppPrompt />}
       <GroupNote
         slug={ctx.group.slug}
         note={ctx.settings.groupNote}

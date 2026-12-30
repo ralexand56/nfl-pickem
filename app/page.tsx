@@ -5,6 +5,7 @@ import { clsx } from "clsx";
 import type { ReactNode } from "react";
 import Card from "@/components/ui/Card";
 import PromoVideo from "@/components/PromoVideo";
+import AppStoreBadge from "@/components/AppStoreBadge";
 import type { Metadata } from "next";
 import { getUserGroups, getViewerId } from "@/lib/group";
 import { SITE_DESCRIPTION, SITE_NAME, SITE_URL } from "@/lib/site";
@@ -28,6 +29,10 @@ const FAQS: [string, string][] = [
   [
     "Is it just for the NFL?",
     "Yes. The Pick'em Club is built for NFL pick'em: every regular-season and playoff game, plus the Super Bowl squares board.",
+  ],
+  [
+    "Is there an app?",
+    "Yes. Pick'em Club is free on the App Store for iPhone. On any other phone or computer, play on the website with the same login and nothing to install.",
   ],
   [
     "What happens next season?",
@@ -181,6 +186,7 @@ function Hero() {
           <p className="text-sm font-medium text-white/90 mt-3 [text-shadow:0_1px_6px_rgb(0_0_0/0.5)]">
             Members join free with your invite link.
           </p>
+          <AppStoreBadge className="mt-6 inline-block" />
         </div>
       </div>
     </section>
@@ -438,7 +444,7 @@ function Features() {
           ],
           [
             "Works on any phone",
-            "Nothing to install. Sign in with Google or an email link.",
+            "Get the free iPhone app, or play in any browser with nothing to install.",
           ],
         ].map(([title, body]) => (
           <Card key={title}>

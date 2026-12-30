@@ -1,5 +1,6 @@
 import Link from "next/link";
 import GroupRulesLink from "@/components/GroupRulesLink";
+import { APP_STORE_URL } from "@/lib/site";
 
 // Shown on every page. Signed-in members are normally sent from / straight
 // to their group, so their "About" link adds ?home; everyone else (including
@@ -28,6 +29,9 @@ export default function SiteFooter({ signedIn }: { signedIn: boolean }) {
               {label}
             </Link>
           ))}
+          <a href={APP_STORE_URL} className="hover:underline">
+            iPhone app
+          </a>
         </nav>
         <p className="lg:whitespace-nowrap">Not affiliated with the NFL.</p>
       </div>

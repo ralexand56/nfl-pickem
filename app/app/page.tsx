@@ -28,6 +28,11 @@ export default async function AppHome() {
           paste their invite link.
         </p>
         <JoinLinkForm />
+        <p className="text-sm text-text-muted">
+          Already play on the website? You may have signed in with a different
+          email. Sign out, then sign in with the one you use there and your
+          group will show up. No code needed.
+        </p>
       </Card>
     </div>
   );
