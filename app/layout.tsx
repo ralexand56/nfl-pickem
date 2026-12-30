@@ -4,7 +4,7 @@ import "./globals.css";
 import Nav from "@/components/Nav";
 import SessionProvider from "./providers";
 import { getUserGroups, getViewerId } from "@/lib/group";
-import { SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
+import { APP_STORE_ID, SITE_DESCRIPTION, SITE_NAME, SITE_TAGLINE, SITE_URL } from "@/lib/site";
 import SiteAnalytics from "@/components/SiteAnalytics";
 import SiteFooter from "@/components/SiteFooter";
 import AppBridge from "@/components/AppBridge";
@@ -34,6 +34,8 @@ export const metadata: Metadata = {
   },
   description: SITE_DESCRIPTION,
   applicationName: SITE_NAME,
+  // Safari on iPhone shows its "get the app" banner.
+  itunes: { appId: APP_STORE_ID },
   openGraph: {
     type: "website",
     siteName: SITE_NAME,
