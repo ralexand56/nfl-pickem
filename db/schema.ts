@@ -76,6 +76,8 @@ export const groupMembers = pgTable(
     // Admins only: set to stop the "who hasn't finished" email they get
     // before picks first lock each week.
     unfinishedDigestOff: boolean("unfinished_digest_off").notNull().default(false),
+    // Set on the account page to stop "results are in" phone notifications.
+    weekResultsOff: boolean("week_results_off").notNull().default(false),
     joinedAt: timestamp("joined_at", { withTimezone: true })
       .notNull()
       .defaultNow(),
@@ -172,6 +174,23 @@ export const adminDigestSends = pgTable(
     sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
   },
   (t) => [primaryKey({ columns: [t.groupId, t.userId, t.lockAt] })]
+);
+
+// One row per member per week they got the "results are in" notification for.
+export const weekResultSends = pgTable(
+  "week_result_sends",
+  {
+    groupId: uuid("group_id")
+      .notNull()
+      .references(() => groups.id, { onDelete: "cascade" }),
+    userId: uuid("user_id")
+      .notNull()
+      .references(() => users.id, { onDelete: "cascade" }),
+    season: integer("season").notNull(),
+    week: integer("week").notNull(),
+    sentAt: timestamp("sent_at", { withTimezone: true }).notNull().defaultNow(),
+  },
+  (t) => [primaryKey({ columns: [t.groupId, t.userId, t.season, t.week] })]
 );
 
 // When an admin last reminded a member about a week's picks.

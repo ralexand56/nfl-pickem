@@ -70,7 +70,7 @@ export default function PrivacyPolicy() {
           <h2 className="font-semibold text-text mb-1">Phone app and notifications</h2>
           <p>
             If you use the iPhone or Android app and allow notifications, we
-            store a push token for your device so we can send pick reminders.
+            store a push token for your device so we can send pick reminders and weekly results.
             Notifications are delivered through Expo&apos;s push service and
             Apple or Google. You can turn them off at any time in your
             phone&apos;s Settings, and the token is removed when you sign out
