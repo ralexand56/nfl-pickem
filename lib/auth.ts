@@ -1,6 +1,6 @@
 import { getServerSession } from "next-auth";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
-import type { Session, AuthOptions } from "next-auth";
+import { authOptions } from "@/lib/auth-options";
+import type { Session } from "next-auth";
 
 // Extend the Session type to include 'id' on user
 type SessionWithId = Session & {
@@ -8,7 +8,7 @@ type SessionWithId = Session & {
 };
 
 export async function requireSession() {
-  const session = (await getServerSession(authOptions as AuthOptions)) as SessionWithId;
+  const session = (await getServerSession(authOptions)) as SessionWithId;
   if (!session?.user?.id) throw new Error("Unauthorized");
   return session;
 }

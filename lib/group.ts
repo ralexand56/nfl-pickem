@@ -5,9 +5,8 @@ import "server-only";
 import { randomBytes } from "crypto";
 import { cache } from "react";
 import { getServerSession } from "next-auth";
-import type { AuthOptions } from "next-auth";
 import { and, asc, eq } from "drizzle-orm";
-import { authOptions } from "@/app/api/auth/[...nextauth]/route";
+import { authOptions } from "@/lib/auth-options";
 import { db } from "@/db";
 import {
   groupMembers,
@@ -38,7 +37,7 @@ export class GroupAccessError extends Error {
 }
 
 export const getViewerId = cache(async (): Promise<string | null> => {
-  const session = await getServerSession(authOptions as AuthOptions);
+  const session = await getServerSession(authOptions);
   return (session?.user as { id?: string } | undefined)?.id ?? null;
 });
 
