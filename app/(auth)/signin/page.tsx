@@ -112,7 +112,7 @@ function SignInForm() {
 
         {/* Facebook login disabled - requires manually adding every user as
             a Tester or Business Verification to let the public log in.
-            Re-enable in app/api/auth/[...nextauth]/route.ts if that changes.
+            Re-enable in lib/auth-options.ts if that changes.
         <Button
           className="w-full py-3 mt-3 bg-[#4267B2] text-white hover:opacity-90 border-transparent"
           onClick={() => signIn("facebook", { callbackUrl })}
